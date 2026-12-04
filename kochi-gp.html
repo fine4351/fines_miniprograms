@@ -660,7 +660,7 @@ const key={},codes={ArrowUp:'A',KeyZ:'A',ArrowDown:'B',ArrowLeft:'L',ArrowRight:
 addEventListener('keydown',e=>{audio();if(codes[e.code]){key[codes[e.code]]=1;e.preventDefault();}
  if(state=='title'&&(e.code=='ArrowLeft'||e.code=='ArrowRight'))setCourse(e.code=='ArrowLeft'?1:2);
  if(e.code=='Enter'){if(state=='title')start();else if(state=='goal')retry();}
- if(e.code=='Escape')reset();if(e.code=='KeyM')mute=!mute;if(e.code=='KeyN'&&!e.repeat)setNight(!night);if(e.code=='KeyH'&&!e.repeat)setHD(!hd);if(e.code=='KeyG'&&!e.repeat&&state=='title'&&mode=='ta')toggleGhost();if(e.code=='KeyT'&&!e.repeat)setMode(mode=='ta'?'race':'ta');});
+ if(e.code=='Escape')reset();if(e.code=='KeyM')mute=!mute;if(e.code=='KeyN'&&!e.repeat)setTime((tod+1)%3);if(e.code=='KeyH'&&!e.repeat)setHD(!hd);if(e.code=='KeyG'&&!e.repeat&&state=='title'&&mode=='ta')toggleGhost();if(e.code=='KeyT'&&!e.repeat)setMode(mode=='ta'?'race':'ta');});
 addEventListener('keyup',e=>{if(codes[e.code])key[codes[e.code]]=0;});
 addEventListener('blur',()=>{for(const k in key)key[k]=0;});
 document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();audio();key[k]=1;if(state=='title'){if(k=='L'||k=='R')setCourse(k=='L'?1:2);else start();}else if(state=='goal'&&k=='A')retry();};
@@ -802,7 +802,7 @@ function pickCourse(e){
  const gm=GFX_BOX.findIndex(([bx,by])=>x>=bx&&x<bx+TIME_W&&y>=by-2&&y<by+TIME_H+6);
  if(gm>=0){audio();setHD(gm==1);return true;}
  const tm=TIME_BOX.findIndex(([bx,by])=>x>=bx&&x<bx+TIME_W&&y>=by-2&&y<by+TIME_H+6);
- if(tm>=0){audio();setNight(tm==1);return true;}
+ if(tm>=0){audio();setTime(tm);return true;}
  if(mode=='ta'){const[bx,by,w,h]=GHOST_BOX;if(x>=bx&&x<bx+w&&y>=by-1&&y<by+h+4){audio();toggleGhost();return true;}}
  const m=MODE_BOX.findIndex(([bx,by])=>x>=bx&&x<bx+BOX_W&&y>=by-1&&y<by+MODE_H+3),to=['race','ta'][m];
  if(to&&to!=mode){audio();setMode(to);return true;}
@@ -845,7 +845,7 @@ let mode='race';
 const absent=k=>mode=='ta'&&!k.player; // 出走していない車
 function setMode(m){if(m==mode||state!='title')return;mode=m;reset();beep(m=='ta'?990:520,.1);}
 const MODE_BOX=[[W/2-118,122],[W/2+4,122]],MODE_H=20;
-const TIME_BOX=[[W/2-124,196],[W/2-65,196]],GFX_BOX=[[W/2+6,196],[W/2+65,196]],TIME_W=57,TIME_H=17;
+const TIME_BOX=[[33,196],[83,196],[133,196]],GFX_BOX=[[189,196],[239,196]],TIME_W=48,TIME_H=17;
 function setHD(v){
  if(v==hd||state!='title')return;
  hd=v;Q=v?3:1;GW=v?320:256;XS=GW/W;try{localStorage.setItem('kochiGP.hd',v?'1':'0');}catch(e){}
@@ -1222,13 +1222,25 @@ function drawCastle(x,y,k){
  roof(-24,35,7);R('#c9ccd2',-24,-31,48,1.5);P('#d8b848',[-27,-30,-25,-35,-22,-31]);P('#d8b848',[27,-30,25,-35,22,-31]);
 }
 // ---- 夜: 街灯・星・ライトアップ ----
-let night=false;try{night=localStorage.getItem('kochiGP.night')=='1';}catch(e){}
-function setNight(v){if(v==night||state!='title')return;night=v;try{localStorage.setItem('kochiGP.night',v?'1':'0');}catch(e){}beep(v?440:990,.1);}
+// 時間帯 0:昼 1:夕焼け 2:夜
+let tod=0;try{const v=localStorage.getItem('kochiGP.time');tod=v!==null?+v||0:localStorage.getItem('kochiGP.night')=='1'?2:0;}catch(e){}
+let night=tod==2,dusk=tod==1;
+function setTime(v){if(v==tod||state!='title')return;tod=v;night=v==2;dusk=v==1;try{localStorage.setItem('kochiGP.time',String(v));}catch(e){}beep([440,660,990][v],.1);}
+const setNight=v=>setTime(v?2:0);
 // 街灯はコースの左右に交互。(x,y)=柱の足元, t=灯具の真下
 const LAMPS=[];for(let i=0;i<N;i+=9){const sd=(i/9)%2?1:-1;LAMPS.push({...side(i,sd*(wid[i]+4)),t:side(i,sd*(wid[i]-6))});}
 const LAMP_H=18;
 const glowCv=document.createElement('canvas');glowCv.width=glowCv.height=48;
 {const c=glowCv.getContext('2d'),r=c.createRadialGradient(24,24,0,24,24,24);r.addColorStop(0,'rgba(255,248,220,1)');r.addColorStop(.18,'rgba(255,225,150,.85)');r.addColorStop(.5,'rgba(255,190,95,.28)');r.addColorStop(1,'rgba(255,180,80,0)');c.fillStyle=r;c.fillRect(0,0,48,48);}
+function skyBodies(ca){
+ const at=az=>{const d=Math.atan2(Math.sin(az-ca),Math.cos(az-ca));return Math.abs(d)<1.1?W/2+Math.tan(d)*F:null;};
+ if(dusk){const x=at(Math.PI);if(x===null)return;const y=HOR-31;
+  const r=g.createRadialGradient(x,y,6,x,y,52);r.addColorStop(0,'rgba(255,236,170,.9)');r.addColorStop(.35,'rgba(255,170,80,.45)');r.addColorStop(1,'rgba(255,120,60,0)');
+  g.fillStyle=r;g.fillRect(x-52,0,104,HOR);
+  g.fillStyle='#fff1b8';g.beginPath();g.arc(x,y,10,0,7);g.fill();}
+ if(night){const x=at(Math.PI/2);if(x===null)return;const y=26;
+  g.fillStyle='#fff3bf';g.beginPath();g.arc(x,y,9,-Math.PI/2,Math.PI/2);g.bezierCurveTo(x+7.5,y+6,x+7.5,y-6,x,y-9);g.fill();}
+}
 const skyCv=document.createElement('canvas');skyCv.width=GW*Q;skyCv.height=H*Q;
 function render(){
  g.setTransform(XS*Q,0,0,Q,0,0);g.clearRect(0,0,W,H);g.imageSmoothingEnabled=false;
@@ -1236,13 +1248,14 @@ function render(){
   // 優勝後はカメラが少し置いていかれ、トラックが画面の中ほどまで先へ進む
   ease=me.win?(u=>u*u*(3-2*u))(Math.min(1,(time-me.fin)/3.5)):0,camD=CB+18*ease,cx=me.x-fx*camD,cy=me.y-fy*camD;
  const drawBack=()=>{
- (night?['#060a1c','#080e26','#0b1330','#0e193a','#121f46','#172651','#1e305e','#2a3c6a']:['#3a7bd5','#4a8cdc','#5a9ce0','#6baae6','#7bbdee','#8cc5f0','#a5d6f7','#bde6ff']).forEach((c,i)=>rect(c,0,i*HOR/8,W,HOR/8+1));
- for(const[amp,col,sp,ph]of[[22,night?'#182344':'#6c8fb0',140,0],[12,night?'#0d1f22':'#2f7d4a',230,2]]){g.fillStyle=col;g.beginPath();g.moveTo(0,HOR);for(let x=0;x<=W;x+=4){const a=ca+(x-W/2)/F,u=a*sp/40;g.lineTo(x,HOR-amp*(.55+.3*Math.sin(Math.round(u/6.283*17)*0+a*5+ph)+.15*Math.sin(a*13+ph)));}g.lineTo(W,HOR);g.fill();}
+ (dusk?['#3b3b78','#55447f','#7a4d80','#a85676','#d26564','#ee7e50','#f89e48','#ffc060']:night?['#060a1c','#080e26','#0b1330','#0e193a','#121f46','#172651','#1e305e','#2a3c6a']:['#3a7bd5','#4a8cdc','#5a9ce0','#6baae6','#7bbdee','#8cc5f0','#a5d6f7','#bde6ff']).forEach((c,i)=>rect(c,0,i*HOR/8,W,HOR/8+1));
+ skyBodies(ca);
+ for(const[amp,col,sp,ph]of[[22,night?'#182344':dusk?'#6e4a72':'#6c8fb0',140,0],[12,night?'#0d1f22':dusk?'#3a2c3c':'#2f7d4a',230,2]]){g.fillStyle=col;g.beginPath();g.moveTo(0,HOR);for(let x=0;x<=W;x+=4){const a=ca+(x-W/2)/F,u=a*sp/40;g.lineTo(x,HOR-amp*(.55+.3*Math.sin(Math.round(u/6.283*17)*0+a*5+ph)+.15*Math.sin(a*13+ph)));}g.lineTo(W,HOR);g.fill();}
  if(night)for(let i=0;i<45;i++){const x=((i*97.3-ca*F)%W+W)%W;rect(i%5?'#9fb0e8':'#ffffff',x,(i*37)%56+2,1,1);}
  if(course==2){const dx=CASTLE.x-cx,dy=CASTLE.y-cy,z=dx*fx+dy*fy,lx=-dx*fy+dy*fx;
   if(z>60&&Math.abs(lx)*F/z<W/2+70){const sx=W/2+lx*F/z,sy=HOR+Math.min(8,CH*F/z);if(night){g.globalAlpha=.55;g.drawImage(glowCv,sx-60,sy-62,120,80);g.globalAlpha=1;}drawCastle(sx,sy,.5*Math.max(.68,Math.min((HOR+Math.min(8,CH*F/z))/101,F/z*6))/2);}}
  };
- if(!night)drawBack();
+ if(!night&&!dusk)drawBack();
  const list=[];
  const add=(o,fn)=>{const dx=o.x-cx,dy=o.y-cy,z=dx*fx+dy*fy,lx=-dx*fy+dy*fx;if(z>5&&z<650)list.push({z,sx:W/2+lx*F/z,sy:HOR+CH*F/z,s:F/z,fn});};
  signs.forEach(q=>add(q,o=>{const fs=Math.min(14,Math.round(11*o.s));if(fs<5)return;g.font=`bold ${fs}px sans-serif`;g.textAlign='center';const w=g.measureText(q.t).width+4,y=o.sy-24*o.s;rect('#555',o.sx-1,y,2,24*o.s);rect('#175c9e',o.sx-w/2,y-fs-2,w,fs+4);g.fillStyle='#fff';g.fillText(q.t,o.sx,y-1);}));
@@ -1278,7 +1291,8 @@ function render(){
     // 隣の焦げ茶色の格子の建物
     const N0=(t,h)=>G(-t,h),fac=[N0(.05,0),N0(1.15,0),N0(1.15,58),N0(.05,58)];quad(fac,'#3a2220');quad([N0(.05,0),N0(1.15,0),N0(1.15,15),N0(.05,15)],'#d8d6d2');quad([N0(.15,0),N0(.45,0),N0(.45,13),N0(.15,13)],'#2b2f86');quad([N0(.55,0),N0(1,0),N0(1,13),N0(.55,13)],'#77777a');
     for(let t=.12;t<1.15;t+=.09)line3(N0(t,16),N0(t,58),'#5a3a34',1);
-    const o=N0(.45,31);if(ok(fac)){g.fillStyle='#c9d6da';g.beginPath();g.ellipse(o[0],o[1],10*u,9*u,0,0,7);g.fill();}
+    if(ok(fac)){const len=Math.hypot(r.x-l.x,r.y-l.y),disc=(rad,c)=>face(Array.from({length:20},(_,i)=>{const t=i/20*6.2832;return N0(.6+Math.cos(t)*rad/len,31+Math.sin(t)*rad);}),c);
+     disc(10.5,'#8a8f96');disc(9.4,'#f4f2ec');}
     quad([G(0,34),G(.5,62),G(1,34),G(.93,34),G(.5,56),G(.07,34)],'#c9ced2');
     for(const[a,b]of[[[0,34],[1,34]],[[.2,34],[.62,55]],[[.8,34],[.38,55]],[[0,34],[.5,62]],[[1,34],[.5,62]]])beam(G(...a),G(...b),2.5);
     quad([G(.32,32),G(.68,32),G(.68,12+8),G(.32,12+8)],'#c4151c');
@@ -1353,10 +1367,11 @@ function render(){
  cheer.forEach(q=>add(q,o=>drawCheer(o.sx,o.sy,o.s*.34,q)));
  const vis=list.sort((a,b)=>b.z-a.z).filter(o=>o.z>=CB-8);
  vis.forEach(o=>o.fn(o));
- if(night){ // 景色を暗くして、空を奥に敷き、街灯の光を重ねる
-  g.save();g.globalCompositeOperation='source-atop';g.fillStyle='rgba(6,10,36,.38)';g.fillRect(0,0,W,H);g.restore();
+ if(night||dusk){ // 景色を暗く(夕焼けは赤く)して、空を奥に敷き、夜は街灯の光を重ねる
+  g.save();g.globalCompositeOperation='source-atop';g.fillStyle=night?'rgba(6,10,36,.38)':'rgba(150,52,40,.24)';g.fillRect(0,0,W,H);g.restore();
   const main=g,c=skyCv.getContext('2d');c.setTransform(XS*Q,0,0,Q,0,0);c.clearRect(0,0,W,H);g=c;drawBack();g=main;
-  g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-over';g.drawImage(skyCv,0,0);g.restore();
+  g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-over';g.drawImage(skyCv,0,0);g.restore();}
+ if(night){
   for(const q of LAMPS){const ex=q.t.x-cx,ey=q.t.y-cy,z=ex*fx+ey*fy;if(z<12||z>520)continue;
    const hx=W/2+(-ex*fy+ey*fx)*F/z,hy=HOR+(CH-LAMP_H)*F/z,r=Math.max(2,F/z*2.8);if(hx<-r||hx>W+r)continue;g.drawImage(glowCv,hx-r,hy-r,r*2,r*2);}
   tramGlow(cx,cy,fx,fy);
@@ -1399,7 +1414,7 @@ function hud(){
   text(PHONE?'傾けて曲がる ・ 画面タップでダッシュ':'←→ コース ・ T モード ・ N 昼夜 ・ H 画質'+(mode=='ta'?' ・ G ゴースト':''),W/2,169,9,'#8df','center');
   if(mode=='ta'){const[x,y,w,h]=GHOST_BOX,b=bests[course];rect('#8a8f98',x,y,w,h);rect('#222222',x+1,y+1,w-2,h-2);
    text('ゴースト '+(ghostOn?'表示':'非表示')+' ・ '+(b?'ベスト '+fmt(b.time):'記録なし'),W/2,y+11,9,ghostOn?'#fff':'#8a8f98','center');}
-  TIME_BOX.forEach(([x,y],i)=>{const on=night==(i==1);frame(x,y,TIME_W,TIME_H,on);text(['ひる','よる'][i],x+TIME_W/2,y+13,11,on?'#ff4':'#fff','center');});
+  TIME_BOX.forEach(([x,y],i)=>{const on=tod==i;frame(x,y,TIME_W,TIME_H,on);text(['ひる','夕焼け','よる'][i],x+TIME_W/2,y+13,10,on?'#ff4':'#fff','center');});
   GFX_BOX.forEach(([x,y],i)=>{const on=hd==(i==1);frame(x,y,TIME_W,TIME_H,on);text(['SFC風','高精細'][i],x+TIME_W/2,y+13,10,on?'#ff4':'#fff','center');});}
  if(state=='goal'&&newBest)text('ベストタイム更新！',W/2,me.win?94:166,12,'#4df','center');
  if(state=='goal'&&me.win){text('優勝！',W/2,62,24,'#ff4','center');text('タイム '+fmt(me.fin),W/2,78,12,'#fff','center');if(time-me.fin>5)text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W-6,H-6,9,'#fff','right');}
@@ -1448,7 +1463,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform sampler2D map,skid,over,lut,light;uniform float night;uniform vec2 cam,dir;uniform vec4 start;uniform float half_,q_,gw,xs;uniform vec4 cars[8];
+uniform sampler2D map,skid,over,lut,light;uniform float night,dusk;uniform vec2 cam,dir;uniform vec4 start;uniform float half_,q_,gw,xs;uniform vec4 cars[8];
 void main(){
  vec2 px=vec2(gl_FragCoord.x/q_,${H}.-gl_FragCoord.y/q_);
  vec3 c=vec3(0.);
@@ -1460,6 +1475,7 @@ void main(){
   if(abs(su)<4.&&abs(sv)<half_)c=vec3(mod(floor((su+4.)/4.)+floor((sv+half_)/(half_/11.)),2.)>.5?.067:1.);
   if(texture2D(skid,uv).r>.5)c=vec3(.09,.09,.10);
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)c=vec3(.553,.545,.525);
+  if(dusk>.5)c*=vec3(1.02,.74,.62);
   if(night>.5){float l=texture2D(light,uv).r,add=0.;
    // 車の後ろの路面は、背面の灯りで照らされる
    for(int i=0;i<8;i++){vec2 d=w-cars[i].xy,f=cars[i].zw;float back=-dot(d,f),lat=dot(d,vec2(-f.y,f.x));
@@ -1471,14 +1487,14 @@ void main(){
  c=mix(c,o.rgb,a);
  vec3 q=floor(c*255./8.);q=min(q,31.);
  float slice=mod(q.b,8.),row=floor(q.b/8.);
- if(night>.5)gl_FragColor=vec4(floor(c*31.+.5)/31.,1.);
+ if(night>.5||dusk>.5)gl_FragColor=vec4(floor(c*31.+.5)/31.,1.);
  else if(q_>1.5)gl_FragColor=vec4(c,1.);
  else gl_FragColor=texture2D(lut,vec2(slice*32.+q.r+.5,row*32.+q.g+.5)/vec2(256.,128.));}`));
  gl.linkProgram(pr);gl.useProgram(pr);
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  const p=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
  for(const n of['map','skid','over','lut','cam','dir','start','half_'])U[n]=gl.getUniformLocation(pr,n);
- gl.uniform1i(U.map,0);gl.uniform1i(U.skid,1);gl.uniform1i(U.over,2);gl.uniform1i(U.lut,3);gl.uniform1i(gl.getUniformLocation(pr,'light'),4);U.night=gl.getUniformLocation(pr,'night');for(const n of['q_','gw','xs','cars'])U[n]=gl.getUniformLocation(pr,n);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+ gl.uniform1i(U.map,0);gl.uniform1i(U.skid,1);gl.uniform1i(U.over,2);gl.uniform1i(U.lut,3);gl.uniform1i(gl.getUniformLocation(pr,'light'),4);U.night=gl.getUniformLocation(pr,'night');U.dusk=gl.getUniformLocation(pr,'dusk');for(const n of['q_','gw','xs','cars'])U[n]=gl.getUniformLocation(pr,n);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
  const tex=unit=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
   for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
   for(const k of[gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);return t;};
@@ -1500,7 +1516,7 @@ function present(cx,cy,fx,fy){
  if(skidDirty){const[x0,y0,x1,y1]=skidDirty,w=x1-x0,h=y1-y0,b=new Uint8Array(w*h);for(let j=0;j<h;j++)b.set(skidMap.subarray((y0+j)*SW+x0,(y0+j)*SW+x1),j*w);
   gl.texSubImage2D(gl.TEXTURE_2D,0,x0,y0,w,h,gl.LUMINANCE,gl.UNSIGNED_BYTE,b);skidDirty=null;}
  gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,ov);
- {const p=path[0],d=Math.atan2(path[2].y-p.y,path[2].x-p.x);gl.uniform4f(U.start,p.x,p.y,Math.cos(d),Math.sin(d));gl.uniform1f(U.half_,wid[0]);gl.uniform1f(U.night,night?1:0);gl.uniform1f(U.q_,Q);gl.uniform1f(U.gw,GW);gl.uniform1f(U.xs,XS);
+ {const p=path[0],d=Math.atan2(path[2].y-p.y,path[2].x-p.x);gl.uniform4f(U.start,p.x,p.y,Math.cos(d),Math.sin(d));gl.uniform1f(U.half_,wid[0]);gl.uniform1f(U.night,night?1:0);gl.uniform1f(U.dusk,dusk?1:0);gl.uniform1f(U.q_,Q);gl.uniform1f(U.gw,GW);gl.uniform1f(U.xs,XS);
   const a=new Float32Array(32);karts.forEach((k,i)=>a.set(absent(k)?[-9999,-9999,1,0]:[k.x,k.y,Math.cos(k.a),Math.sin(k.a)],i*4));gl.uniform4fv(U.cars,a);}
  gl.uniform2f(U.cam,cx,cy);gl.uniform2f(U.dir,fx,fy);gl.drawArrays(gl.TRIANGLES,0,3);
 }
