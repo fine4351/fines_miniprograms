@@ -23,6 +23,8 @@ body.phone #touch{display:block}
 #brk{left:calc(10px + env(safe-area-inset-left));background:rgba(200,45,45,.8)}
 #acc{right:calc(10px + env(safe-area-inset-right));background:rgba(35,140,70,.8)}
 #touch div.on{filter:brightness(1.5)}
+#fs{position:fixed;z-index:9;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));width:auto;height:36px;padding:0 10px;border-radius:8px;border:2px solid #ccc;background:rgba(40,40,40,.8);font-size:13px;font-weight:bold}
+#fstip{display:none;position:fixed;z-index:9;left:8px;top:52px;max-width:min(300px,90vw);padding:10px 12px;border-radius:8px;background:#fff;color:#111;font-size:13px;line-height:1.6}
 </style></head><body><div id="wrap">
 <canvas id="c" width="320" height="224"></canvas>
 <div id="stat"></div>
@@ -30,6 +32,7 @@ body.phone #touch{display:block}
 <div id="pad"><div><button data-k="L">◀</button><button data-k="R">▶</button><button id="col">表示<br>切替</button></div>
 <div><button data-k="I">ダッシュ</button><button data-k="D">ドリフト</button><button data-k="B">ブレーキ</button><button data-k="A">アクセル</button></div></div>
 </div>
+<button id="fs">⛶ 全画面</button><div id="fstip"></div>
 <div id="touch"><div id="brk">ブレーキ</div><div id="acc">アクセル</div></div>
 <script>
 const W=320,H=224,HOR=78,F=170,CH=28,CB=40,TW=3400,TH=2600,K=2;
@@ -198,6 +201,18 @@ if(PHONE){document.body.classList.add('phone');
   if(k=='A')el.addEventListener('click',go);}
 }
 let driftDir=0;
+// ---- 全画面 ----
+{const btn=document.getElementById('fs'),tip=document.getElementById('fstip'),root=document.documentElement;
+ const enter=root.requestFullscreen||root.webkitRequestFullscreen,leave=document.exitFullscreen||document.webkitExitFullscreen;
+ const full=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+ const label=()=>{btn.textContent=full()?'✕ 全画面解除':'⛶ 全画面';tip.style.display='none';tiltZero=0;};
+ let timer;const say=s=>{tip.textContent=s;tip.style.display='block';clearTimeout(timer);timer=setTimeout(()=>tip.style.display='none',8000);};
+ const noFs=()=>say(/iPhone|iPod/.test(navigator.userAgent)?'iPhoneのブラウザは全画面にできません。共有ボタン→「ホーム画面に追加」して、そのアイコンから開くと全画面になります。':'このブラウザ(表示場所)では全画面にできません。');
+ btn.onclick=async()=>{btn.blur();tip.style.display='none';
+  try{if(full())await leave.call(document);else if(enter)await enter.call(root);else noFs();}catch(e){noFs();}};
+ tip.onclick=()=>tip.style.display='none';
+ addEventListener('fullscreenchange',label,true);document.addEventListener('webkitfullscreenchange',label);
+ if(navigator.standalone)btn.style.display='none';} // ホーム画面から開いた場合は最初から全画面(解除はない)
 // 音
 let ac,osc,vol,mute=false;
 function audio(){if(ac){ac.resume();return;}try{ac=new AudioContext();osc=ac.createOscillator();osc.type='square';vol=ac.createGain();vol.gain.value=0;const lp=ac.createBiquadFilter();lp.frequency.value=700;osc.connect(lp).connect(vol).connect(ac.destination);osc.start();}catch(e){}}
