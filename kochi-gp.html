@@ -170,7 +170,7 @@ const key={},codes={ArrowUp:'A',KeyZ:'A',ArrowDown:'B',ArrowLeft:'L',ArrowRight:
 addEventListener('keydown',e=>{audio();if(codes[e.code]){key[codes[e.code]]=1;e.preventDefault();}
  if(state=='title'&&(e.code=='ArrowLeft'||e.code=='ArrowRight'))setCourse(e.code=='ArrowLeft'?1:2);
  if(e.code=='Enter'){if(state=='title')start();else if(state=='goal')retry();}
- if(e.code=='Escape')reset();if(e.code=='KeyM')mute=!mute;if(e.code=='KeyG'&&!e.repeat&&state=='title')toggleGhost();});
+ if(e.code=='Escape')reset();if(e.code=='KeyM')mute=!mute;if(e.code=='KeyG'&&!e.repeat&&state=='title'&&mode=='ta')toggleGhost();if(e.code=='KeyT'&&!e.repeat)setMode(mode=='ta'?'race':'ta');});
 addEventListener('keyup',e=>{if(codes[e.code])key[codes[e.code]]=0;});
 addEventListener('blur',()=>{for(const k in key)key[k]=0;});
 document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();audio();key[k]=1;if(state=='title'){if(k=='L'||k=='R')setCourse(k=='L'?1:2);else start();}else if(state=='goal'&&k=='A')retry();};
@@ -312,13 +312,15 @@ function setCourse(n){
  for(const a of[path,wid])a.push(...a.splice(1).reverse());
  reset();beep(n==2?660:520,.1);
 }
-const COURSE_BOX=[[W/2-118,92],[W/2+4,92]],BOX_W=114,BOX_H=32;
+const COURSE_BOX=[[W/2-118,88],[W/2+4,88]],BOX_W=114,BOX_H=30;
 // タイトル画面で、選んでいない方のコースの枠を押したら切り替える(スタートはしない)
 function pickCourse(e){
  if(state!='title')return false;
  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
- {const[bx,by,w,h]=GHOST_BOX;if(x>=bx&&x<bx+w&&y>=by-1&&y<by+h+4){audio();toggleGhost();return true;}}
- const i=COURSE_BOX.findIndex(([bx,by])=>x>=bx&&x<bx+BOX_W&&y>=by-4&&y<by+BOX_H+4);
+ if(mode=='ta'){const[bx,by,w,h]=GHOST_BOX;if(x>=bx&&x<bx+w&&y>=by-1&&y<by+h+4){audio();toggleGhost();return true;}}
+ const m=MODE_BOX.findIndex(([bx,by])=>x>=bx&&x<bx+BOX_W&&y>=by-1&&y<by+MODE_H+3),to=['race','ta'][m];
+ if(to&&to!=mode){audio();setMode(to);return true;}
+ const i=COURSE_BOX.findIndex(([bx,by])=>x>=bx&&x<bx+BOX_W&&y>=by-4&&y<by+BOX_H+2);
  if(i<0||i+1==course)return false;
  audio();setCourse(i+1);return true;
 }
@@ -340,7 +342,7 @@ function takeTataki(k){
   q.off=1;k.tataki=TATAKI_TIME;msg='カツオのタタキ！';msgT=1.2;beep(784,.1);setTimeout(()=>beep(1175,.25),90);}
 }
 // ---- ゴースト: コースごとに、いちばん速いタイムの走行データだけを残す ----
-const REC_HZ=15,ghostKey=n=>'kochiGP.ghost.v1.course'+n;
+const REC_HZ=15,ghostKey=n=>'kochiGP.ta.v1.course'+n;
 const bests={}; // コース番号 → {time, d:[x,y,向き*100,ずれ*100, ...]}
 for(const n of[1,2])try{const v=JSON.parse(localStorage.getItem(ghostKey(n)));if(v&&v.time>0&&Array.isArray(v.d))bests[n]=v;}catch(e){}
 let rec=[],recSaved=false,ghostRun=null,newBest=false,ghostOn=true;
@@ -368,7 +370,12 @@ function drawGhost(x,y,s,turn){
  g=c;drawTruck(x,y,s,turn,THEMES[7],0,0);g=main;
  g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=.5;g.drawImage(ghostCv,0,0);g.restore();
 }
-const GHOST_BOX=[W/2-90,164,180,17];
+const GHOST_BOX=[W/2-90,174,180,16];
+// ---- モード: race=レース / ta=タイムアタック(自機だけで走る。ゴーストはこのモードのみ) ----
+let mode='race';
+const absent=k=>mode=='ta'&&!k.player; // 出走していない車
+function setMode(m){if(m==mode||state!='title')return;mode=m;reset();beep(m=='ta'?990:520,.1);}
+const MODE_BOX=[[W/2-118,122],[W/2+4,122]],MODE_H=20;
 // レース
 const COL=['#c0281e','#2356c0','#e0a010','#8a8f98','#e06a10','#8a2a9a','#d8508a','#eee'];
 let karts,me,state,time,count,msg,msgT;
@@ -379,10 +386,10 @@ function reset(){for(const q of tataki)q.off=0;skidMap.fill(0);skidAll=true;skid
   karts.push({x:p.x-Math.sin(a)*sd,y:p.y+Math.cos(a)*sd,a,v:0,idx,total:idx-N,col:COL[i===7?0:i+1],player:i===7,skill:202-i*5,lane:(i%2?1:-1)*(6+i),boost:0,tataki:0,items:3,drift:0,charge:0,steer:0,fin:0,vx:0,vy:0,hop:0,dist:0});}
  me=karts[7];}
 document.getElementById('snd').onclick=e=>{audio();mute=!mute;e.currentTarget.blur();};
-function start(){bgmStep=0;rec=[];recSaved=newBest=false;ghostRun=bests[course]||null;state='count';count=3.99;beep(440);}
+function start(){bgmStep=0;rec=[];recSaved=newBest=false;ghostRun=mode=='ta'&&bests[course]||null;state='count';count=3.99;beep(440);}
 function progress(k){let best=1e9,bi=k.idx;for(let o=-12;o<=18;o++){const i=(k.idx+o+N)%N,d=(path[i].x-k.x)**2+(path[i].y-k.y)**2;if(d<best){best=d;bi=i;}}
  let dlt=bi-k.idx;if(dlt>N/2)dlt-=N;if(dlt<-N/2)dlt+=N;const before=Math.floor(k.total/N);k.total+=dlt;k.idx=bi;k.dist=Math.sqrt(best);
- const lap=Math.floor(k.total/N);if(!k.fin&&lap>=LAPS){k.fin=time;if(k.player){state='goal';k.win=karts.every(o=>o===k||!o.fin);if(k.win){k.vWin=k.v;k.drift=k.slip=0;}beep(880,.6);}}
+ const lap=Math.floor(k.total/N);if(!k.fin&&lap>=LAPS){k.fin=time;if(k.player){state='goal';k.win=mode=='race'&&karts.every(o=>o===k||!o.fin);if(k.win){k.vWin=k.v;k.drift=k.slip=0;}beep(880,.6);}}
  else if(k.player&&lap>before&&lap>0&&lap>(k.maxLap||0)){k.maxLap=lap;for(const q of tataki)q.off=0;msg=lap==LAPS-1?'ファイナルラップ！':'ラップ '+(lap+1);msgT=2;beep(660,.3);}}
 function respawn(k){const p=path[k.idx];k.x=p.x;k.y=p.y;k.a=dirAt(k.idx);k.v=0;k.vx=k.vy=0;k.drift=k.charge=k.slip=k.wheel=k.tataki=0;if(k.player){msg='コースに復帰';msgT=1.2;beep(150,.4);}}
 const angd=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -440,7 +447,7 @@ function step(dt){
  if(state!='race')msgT-=dt;
  if(state=='title')return;
  if(state=='count'){const n=Math.floor(count);count-=dt;if(Math.floor(count)!==n)beep(count<1?880:440,count<1?.5:.15);if(count<1){state='race';msg='GO!';msgT=1;}return;}
- time+=dt;msgT-=dt;karts.forEach(k=>update(k,dt));record();
+ time+=dt;msgT-=dt;karts.forEach(k=>{if(!absent(k))update(k,dt);});if(mode=='ta')record();
  if(me.drift&&me.v>50)skid(me);
  for(const k of karts){const turn=k.drift||k.steer,target=(k.v>=100&&Math.abs(turn)>.25)?-Math.sign(turn)*(k.drift?1:.75)*Math.min(1,k.v/158):0;
   const lift=(k.v>=150&&Math.abs(turn)>.25)?-Math.sign(turn):0;
@@ -448,7 +455,7 @@ function step(dt){
   k.swayV=(k.swayV||0)+((target-(k.sway||0))*70-(k.swayV||0)*7)*dt;k.sway=(k.sway||0)+k.swayV*dt;}
  for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const a=karts[i],b=karts[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
   const gap=12;
-  if(d<gap&&d>0&&!a.win&&!b.win){const p=(gap-d)/2,ux=dx/d,uy=dy/d;a.x-=ux*p;a.y-=uy*p;b.x+=ux*p;b.y+=uy*p;a.vx-=ux*18;a.vy-=uy*18;b.vx+=ux*18;b.vy+=uy*18;}}
+  if(d<gap&&d>0&&!a.win&&!b.win&&!absent(a)&&!absent(b)){const p=(gap-d)/2,ux=dx/d,uy=dy/d;a.x-=ux*p;a.y-=uy*p;b.x+=ux*p;b.y+=uy*p;a.vx-=ux*18;a.vy-=uy*18;b.vx+=ux*18;b.vy+=uy*18;}}
 }
 const CSET=[0,1,2,3,4,0,1];
 const nowS=()=>performance.now()/1000;
@@ -625,7 +632,7 @@ function render(){
    for(let i=0;i<4;i++)if(vis[i]){const j=(i+1)%4;face([lo[i],lo[j],hi[j],hi[i]],b.c,i%2?.3:.12);
     for(let f=.3;f<.95;f+=.28){const a=[0,1].map(n=>lo[i][n]+(hi[i][n]-lo[i][n])*f),d=[0,1].map(n=>lo[j][n]+(hi[j][n]-lo[j][n])*f);g.strokeStyle='rgba(40,60,90,.55)';g.lineWidth=Math.max(1,F/z);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(d[0],d[1]);g.stroke();}}
    if(b.h<CH)face(hi,b.c);}});});
- karts.forEach((k,n)=>{if(k!==me&&!me.win&&(k.x-cx)*fx+(k.y-cy)*fy>=CB-2){ // 自機より手前(大きく見える距離)の車は表示しない
+ karts.forEach((k,n)=>{if(k!==me&&!absent(k)&&!me.win&&(k.x-cx)*fx+(k.y-cy)*fy>=CB-2){ // 自機より手前(大きく見える距離)の車は表示しない
   const tn=()=>Math.max(-3,Math.min(3,angd(k.a-ca)*4));add(k,o=>drawTruck(o.sx,o.sy,o.s*.45,tn(),LOOKS[n],k.sway,k.roll));}});
  const depth=(x,y)=>(x-cx)*fx+(y-cy)*fy,seen=(x,y,far)=>{const z=depth(x,y);return z>20&&z<far&&Math.abs(-(x-cx)*fy+(y-cy)*fx)<z*(W/2/F+.35)+120;};
  shops.forEach(q=>{const x=(q.a.x+q.d.x)/2,y=(q.a.y+q.d.y)/2;if(!seen(x,y,800))return;list.push({z:depth(x,y),fn:()=>{
@@ -730,24 +737,26 @@ function hud(){
  const L=6,T=0;
  text('LAP '+Math.max(1,Math.min(LAPS,Math.floor(me.total/N)+1))+'/'+LAPS,L,T+14,12);text(fmt(me.fin||time),L,T+28,12);
  text('ダッシュ '+'▲'.repeat(me.items),L,T+42,11,'#fd4');
- text(rank()+'位',8,H-8,26,'#ff4');text(Math.round(Math.max(0,me.v))+'km/h',64,H-8,11);
- const S=85,SH=S*TH/TW,mx=W-S-4;g.drawImage(miniCv,mx,4,S,SH);for(const k of karts){const s=k===me?4:2;rect(k===me?'#ff0':karts[CSET[karts.indexOf(k)]].col,mx+k.x/TW*S-s/2,4+k.y/TH*SH-s/2,s,s);}
+ if(mode=='race')text(rank()+'位',8,H-8,26,'#ff4');else text('TA',8,H-8,22,'#4df');text(Math.round(Math.max(0,me.v))+'km/h',64,H-8,11);
+ const S=85,SH=S*TH/TW,mx=W-S-4;g.drawImage(miniCv,mx,4,S,SH);for(const k of karts){if(absent(k))continue;const s=k===me?4:2;rect(k===me?'#ff0':karts[CSET[karts.indexOf(k)]].col,mx+k.x/TW*S-s/2,4+k.y/TH*SH-s/2,s,s);}
  const gm=ghostAt(time);if(gm)rect('#44ddff',mx+gm.x/TW*S-1.5,4+gm.y/TH*SH-1.5,3,3);
  if(state=='race'){const diff=angd(dirAt(me.idx)-me.a);if(Math.abs(diff)>2.2&&me.v>20)text('逆走！',W/2,60,20,'#f55','center');}
  if(msgT>0&&state=='race')text(msg,W/2,90,18,'#fff','center');
  if(state=='count')text(Math.floor(count),W/2,100,48,'#ff4','center');
  if(PHONE&&tiltRaw==null&&(state=='count'||state=='race'))text('傾きセンサーが使えません',W/2,60,12,'#f88','center');
  if(paused){rect('rgba(0,0,0,.5)',W/2-80,72,160,48);text('一時停止',W/2,104,22,'#ff4','center');}
- if(state=='title'){rect('rgba(0,0,0,.6)',W/2-130,56,260,130);text('高知まちなかGP',W/2,82,22,'#ff4','center');
-  COURSE_BOX.forEach(([x,y],i)=>{const on=course==i+1;rect(on?'#ffd83a':'#8a8f98',x,y,BOX_W,BOX_H);rect(on?'#a8262a':'#222222',x+2,y+2,BOX_W-4,BOX_H-4);
-   text('コース'+(i+1),x+BOX_W/2,y+15,13,on?'#ff4':'#fff','center');text(i?'逆まわり':'これまでの向き',x+BOX_W/2,y+27,9,'#fff','center');});
-  text(PHONE?'タップでスタート':'Enter / タップでスタート',W/2,142,12,'#fff','center');
-  text(PHONE?'傾けて曲がる ・ 画面タップでダッシュ':'←→ でコースを選ぶ ・ G ゴースト',W/2,158,9,'#8df','center');
-  {const[x,y,w,h]=GHOST_BOX,b=bests[course];rect('#8a8f98',x,y,w,h);rect('#222222',x+1,y+1,w-2,h-2);
-   text('ゴースト '+(ghostOn?'表示':'非表示')+' ・ '+(b?'ベスト '+fmt(b.time):'記録なし'),W/2,y+12,9,ghostOn?'#fff':'#8a8f98','center');}}
+ if(state=='title'){rect('rgba(0,0,0,.6)',W/2-130,56,260,138);text('高知まちなかGP',W/2,79,20,'#ff4','center');
+  const frame=(x,y,w,h,on)=>{rect(on?'#ffd83a':'#8a8f98',x,y,w,h);rect(on?'#a8262a':'#222222',x+2,y+2,w-4,h-4);};
+  COURSE_BOX.forEach(([x,y],i)=>{const on=course==i+1;frame(x,y,BOX_W,BOX_H,on);
+   text('コース'+(i+1),x+BOX_W/2,y+14,13,on?'#ff4':'#fff','center');text(i?'逆まわり':'これまでの向き',x+BOX_W/2,y+26,9,'#fff','center');});
+  MODE_BOX.forEach(([x,y],i)=>{const on=mode==['race','ta'][i];frame(x,y,BOX_W,MODE_H,on);text(['レース','タイムアタック'][i],x+BOX_W/2,y+14,11,on?'#ff4':'#fff','center');});
+  text(PHONE?'タップでスタート':'Enter / タップでスタート',W/2,156,12,'#fff','center');
+  text(PHONE?'傾けて曲がる ・ 画面タップでダッシュ':'←→ コース ・ T モード'+(mode=='ta'?' ・ G ゴースト':''),W/2,169,9,'#8df','center');
+  if(mode=='ta'){const[x,y,w,h]=GHOST_BOX,b=bests[course];rect('#8a8f98',x,y,w,h);rect('#222222',x+1,y+1,w-2,h-2);
+   text('ゴースト '+(ghostOn?'表示':'非表示')+' ・ '+(b?'ベスト '+fmt(b.time):'記録なし'),W/2,y+11,9,ghostOn?'#fff':'#8a8f98','center');}}
  if(state=='goal'&&newBest)text('ベストタイム更新！',W/2,me.win?94:166,12,'#4df','center');
  if(state=='goal'&&me.win){text('優勝！',W/2,62,24,'#ff4','center');text('タイム '+fmt(me.fin),W/2,78,12,'#fff','center');if(time-me.fin>5)text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W-6,H-6,9,'#fff','right');}
- if(state=='goal'&&!me.win){rect('rgba(0,0,0,.6)',W/2-110,60,220,90);text('ゴール！ '+rank()+'位',W/2,90,22,'#ff4','center');text('タイム '+fmt(me.fin),W/2,114,14,'#fff','center');text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W/2,138,11,'#fff','center');}}
+ if(state=='goal'&&!me.win){rect('rgba(0,0,0,.6)',W/2-110,60,220,90);text(mode=='race'?'ゴール！ '+rank()+'位':'ゴール！',W/2,90,22,'#ff4','center');text('タイム '+fmt(me.fin),W/2,114,14,'#fff','center');text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W/2,138,11,'#fff','center');}}
 let last=0,accum=0,due=0;
 const FD=1000/60;
 function loop(t){requestAnimationFrame(loop);
