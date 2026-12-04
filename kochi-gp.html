@@ -39,8 +39,11 @@ body.phone #snd{display:block}
 <button id="pause">❚❚<br>ポーズ</button>
 <div id="touch"><div id="brk">ブレーキ</div><div id="acc">アクセル</div></div>
 <script>
-const H=224,HOR=78,F=170,CH=11,CB=16,TW=3400,TH=2600,K=2,W=320,GW=256,XS=GW/W; // 描く座標は320x224、実際の画面は256x224
-const glc=document.getElementById('c'),cv=glc,ov=document.createElement('canvas');ov.width=GW;ov.height=H;let g=ov.getContext('2d'); // ov: 地面以外を描く
+const H=224,HOR=78,F=170,CH=11,CB=16,TW=3400,TH=2600,K=2,W=320; // 描く座標は320x224
+// 画質: SFC風は256x224(256色)、高精細は960x672。GW×Q が実際の画素の幅、XS は描く座標→GW の倍率
+let hd=false;try{hd=localStorage.getItem('kochiGP.hd')=='1';}catch(e){}
+let Q=hd?3:1,GW=hd?320:256,XS=GW/W;
+const glc=document.getElementById('c'),cv=glc,ov=document.createElement('canvas');ov.width=GW*Q;ov.height=H*Q;glc.width=GW*Q;glc.height=H*Q;glc.style.imageRendering=hd?'auto':'pixelated';let g=ov.getContext('2d'); // ov: 地面以外を描く
 // 地図(926x694)の座標 → ワールド座標
 const P=p=>({x:p[0]*1.7+60,y:p[1]*1.7+60});
 const ROUTE=[[21,102,'R'],[87,98,'R'],[175,93,'R'],[268,95,'R'],[356,107,'R'],[450,110,'R'],[546,112,'R'],[623,118,'R'],[709,123,'P'],[701,180,'P'],[692,240,'P'],[689,301,'P'],[691,360,'P'],[692,419,'P'],[745,425,'P'],[801,431,'Y'],[801,494,'Y'],[803,545,'Y'],[797,588,'Y'],[786,630,'R'],[727,623,'R'],[681,617,'R'],[623,605,'R'],[565,596,'R'],[508,598,'R'],[450,596,'R'],[413,595,'R'],[416,571,'R'],[423,494,'R'],[434,396,'G'],[383,394,'G'],[314,394,'G'],[252,405,'G'],[206,415,'G'],[133,430,'G'],[83,446,'P'],[70,405,'P'],[62,378,'P'],[48,308,'P'],[33,247,'P'],[25,201,'P'],[23,143,'R']].map(a=>({...P(a),t:a[2]}));
@@ -657,7 +660,7 @@ const key={},codes={ArrowUp:'A',KeyZ:'A',ArrowDown:'B',ArrowLeft:'L',ArrowRight:
 addEventListener('keydown',e=>{audio();if(codes[e.code]){key[codes[e.code]]=1;e.preventDefault();}
  if(state=='title'&&(e.code=='ArrowLeft'||e.code=='ArrowRight'))setCourse(e.code=='ArrowLeft'?1:2);
  if(e.code=='Enter'){if(state=='title')start();else if(state=='goal')retry();}
- if(e.code=='Escape')reset();if(e.code=='KeyM')mute=!mute;if(e.code=='KeyN'&&!e.repeat)setNight(!night);if(e.code=='KeyG'&&!e.repeat&&state=='title'&&mode=='ta')toggleGhost();if(e.code=='KeyT'&&!e.repeat)setMode(mode=='ta'?'race':'ta');});
+ if(e.code=='Escape')reset();if(e.code=='KeyM')mute=!mute;if(e.code=='KeyN'&&!e.repeat)setNight(!night);if(e.code=='KeyH'&&!e.repeat)setHD(!hd);if(e.code=='KeyG'&&!e.repeat&&state=='title'&&mode=='ta')toggleGhost();if(e.code=='KeyT'&&!e.repeat)setMode(mode=='ta'?'race':'ta');});
 addEventListener('keyup',e=>{if(codes[e.code])key[codes[e.code]]=0;});
 addEventListener('blur',()=>{for(const k in key)key[k]=0;});
 document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();audio();key[k]=1;if(state=='title'){if(k=='L'||k=='R')setCourse(k=='L'?1:2);else start();}else if(state=='goal'&&k=='A')retry();};
@@ -796,6 +799,8 @@ const COURSE_BOX=[[W/2-118,88],[W/2+4,88]],BOX_W=114,BOX_H=30;
 function pickCourse(e){
  if(state!='title')return false;
  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+ const gm=GFX_BOX.findIndex(([bx,by])=>x>=bx&&x<bx+TIME_W&&y>=by-2&&y<by+TIME_H+6);
+ if(gm>=0){audio();setHD(gm==1);return true;}
  const tm=TIME_BOX.findIndex(([bx,by])=>x>=bx&&x<bx+TIME_W&&y>=by-2&&y<by+TIME_H+6);
  if(tm>=0){audio();setNight(tm==1);return true;}
  if(mode=='ta'){const[bx,by,w,h]=GHOST_BOX;if(x>=bx&&x<bx+w&&y>=by-1&&y<by+h+4){audio();toggleGhost();return true;}}
@@ -828,9 +833,9 @@ function ghostAt(t){ // 時刻tのゴーストの位置(間は補間)
  return{x:v(0),y:v(1),a:v(2)/100,slip:v(3)/100};
 }
 // 車を別の画面に描いてから半透明で重ねる(部品どうしが透けないように)
-const ghostCv=document.createElement('canvas');ghostCv.width=GW;ghostCv.height=H;
+const ghostCv=document.createElement('canvas');ghostCv.width=GW*Q;ghostCv.height=H*Q;
 function drawGhost(x,y,s,turn){
- const main=g,c=ghostCv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,GW,H);c.setTransform(XS,0,0,1,0,0);
+ const main=g,c=ghostCv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,GW*Q,H*Q);c.setTransform(XS*Q,0,0,Q,0,0);
  g=c;drawTruck(x,y,s,turn,THEMES[7],0,0);g=main;
  g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=.5;g.drawImage(ghostCv,0,0);g.restore();
 }
@@ -840,7 +845,13 @@ let mode='race';
 const absent=k=>mode=='ta'&&!k.player; // 出走していない車
 function setMode(m){if(m==mode||state!='title')return;mode=m;reset();beep(m=='ta'?990:520,.1);}
 const MODE_BOX=[[W/2-118,122],[W/2+4,122]],MODE_H=20;
-const TIME_BOX=[[W/2-90,196],[W/2+2,196]],TIME_W=88,TIME_H=17;
+const TIME_BOX=[[W/2-124,196],[W/2-65,196]],GFX_BOX=[[W/2+6,196],[W/2+65,196]],TIME_W=57,TIME_H=17;
+function setHD(v){
+ if(v==hd||state!='title')return;
+ hd=v;Q=v?3:1;GW=v?320:256;XS=GW/W;try{localStorage.setItem('kochiGP.hd',v?'1':'0');}catch(e){}
+ for(const c of[ov,glc,ghostCv,skyCv]){c.width=GW*Q;c.height=H*Q;}
+ glc.style.imageRendering=v?'auto':'pixelated';gl.viewport(0,0,GW*Q,H*Q);mapFilter();beep(v?990:440,.1);
+}
 // ---- 追手町筋の応援の人(両側の歩道) ----
 const cheer=[];
 {const idx=run('G');let r=11;const rand=()=>(r=r*16807%2147483647)/2147483647; // 毎回同じ並びになる乱数
@@ -1169,12 +1180,19 @@ function drawTruck(x,y,s,turn,T,sway,roll=0,part){
  dancerArt(x,y,s,T);
  // ナンバープレート
  if(T.plate){R('#eee',-4,-5.8,8,4.2);R('#1f6b42',-3.6,-5.4,7.2,3.4);
-  if(s>=1.4){const m=g.getTransform(),py=y-3.7*s,cx=Math.round(m.a*x+m.c*py+m.e),cy=Math.round(m.b*x+m.d*py+m.f);g.save();g.setTransform(1,0,0,1,0,0);
+  if(s>=1.4){const m=g.getTransform(),py=y-3.7*s,cx=Math.round(m.a*x+m.c*py+m.e),cy=Math.round(m.b*x+m.d*py+m.f);g.save();g.setTransform(Q,0,0,Q,cx*(1-Q),cy*(1-Q)); // ナンバーの字は画質に合わせて拡大
    g.fillStyle='#fff';g.fillRect(cx-9,cy-4,19,9);g.fillStyle='#1f6b42';g.fillRect(cx-8,cy-3,17,7);g.fillStyle='#fff';
    const FONT={1:'010110010010111',3:'111001111001111',4:'101101111001001',5:'111100111001111'};
    [...T.plate].forEach((c,i)=>[...(FONT[c]||'')].forEach((v,j)=>{if(+v)g.fillRect(cx-7+i*4+j%3,cy-2+(j/3|0),1,1);}));g.restore();}}
  // 屋根
  R(T.frame,-17,-42,34,2.5);
+ // 夜は背面のまわりの電飾(4色が順に流れる)と尾灯
+ if(night){const C=['#ffe680','#ff5a4a','#7af0ff','#ff8ae0'],tk=performance.now()/250|0,pts=[];
+  for(let u=-15.7;u<=15.8;u+=3.5){pts.push([u,-40.8]);pts.push([u,-8.8]);}
+  for(let v=-37.5;v<-10;v+=3.5){pts.push([-15.8,v]);pts.push([15.8,v]);}
+  g.save();
+  pts.forEach(([u,v],i)=>{if(s>=.7){const r=2.2*s;g.globalAlpha=.22;g.drawImage(glowCv,x+u*s-r,y+v*s-r,r*2,r*2);g.globalAlpha=1;}rect(C[(i+tk)%4],x+(u-.8)*s,y+(v-.8)*s,Math.max(.9,1.6*s),Math.max(.9,1.6*s));});
+  g.globalCompositeOperation='lighter';g.globalAlpha=.8;for(const u of[-12,12]){const r=7*s;g.drawImage(glowCv,x+u*s-r,y-6*s-r,r*2,r*2);}g.restore();}
  }
  if(!part)drawRiders(x,y,s,sway||0,T);
  // 屋根の手すり(足元)
@@ -1211,9 +1229,9 @@ const LAMPS=[];for(let i=0;i<N;i+=9){const sd=(i/9)%2?1:-1;LAMPS.push({...side(i
 const LAMP_H=18;
 const glowCv=document.createElement('canvas');glowCv.width=glowCv.height=48;
 {const c=glowCv.getContext('2d'),r=c.createRadialGradient(24,24,0,24,24,24);r.addColorStop(0,'rgba(255,248,220,1)');r.addColorStop(.18,'rgba(255,225,150,.85)');r.addColorStop(.5,'rgba(255,190,95,.28)');r.addColorStop(1,'rgba(255,180,80,0)');c.fillStyle=r;c.fillRect(0,0,48,48);}
-const skyCv=document.createElement('canvas');skyCv.width=GW;skyCv.height=H;
+const skyCv=document.createElement('canvas');skyCv.width=GW*Q;skyCv.height=H*Q;
 function render(){
- g.setTransform(XS,0,0,1,0,0);g.clearRect(0,0,W,H);g.imageSmoothingEnabled=false;
+ g.setTransform(XS*Q,0,0,Q,0,0);g.clearRect(0,0,W,H);g.imageSmoothingEnabled=false;
  const ca=me.a-(me.slip||0)*.75,fx=Math.cos(ca),fy=Math.sin(ca),
   // 優勝後はカメラが少し置いていかれ、トラックが画面の中ほどまで先へ進む
   ease=me.win?(u=>u*u*(3-2*u))(Math.min(1,(time-me.fin)/3.5)):0,camD=CB+18*ease,cx=me.x-fx*camD,cy=me.y-fy*camD;
@@ -1337,7 +1355,7 @@ function render(){
  vis.forEach(o=>o.fn(o));
  if(night){ // 景色を暗くして、空を奥に敷き、街灯の光を重ねる
   g.save();g.globalCompositeOperation='source-atop';g.fillStyle='rgba(6,10,36,.38)';g.fillRect(0,0,W,H);g.restore();
-  const main=g,c=skyCv.getContext('2d');c.setTransform(XS,0,0,1,0,0);c.clearRect(0,0,W,H);g=c;drawBack();g=main;
+  const main=g,c=skyCv.getContext('2d');c.setTransform(XS*Q,0,0,Q,0,0);c.clearRect(0,0,W,H);g=c;drawBack();g=main;
   g.save();g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-over';g.drawImage(skyCv,0,0);g.restore();
   for(const q of LAMPS){const ex=q.t.x-cx,ey=q.t.y-cy,z=ex*fx+ey*fy;if(z<12||z>520)continue;
    const hx=W/2+(-ex*fy+ey*fx)*F/z,hy=HOR+(CH-LAMP_H)*F/z,r=Math.max(2,F/z*2.8);if(hx<-r||hx>W+r)continue;g.drawImage(glowCv,hx-r,hy-r,r*2,r*2);}
@@ -1378,10 +1396,11 @@ function hud(){
    text('コース'+(i+1),x+BOX_W/2,y+14,13,on?'#ff4':'#fff','center');text(i?'逆まわり':'これまでの向き',x+BOX_W/2,y+26,9,'#fff','center');});
   MODE_BOX.forEach(([x,y],i)=>{const on=mode==['race','ta'][i];frame(x,y,BOX_W,MODE_H,on);text(['レース','タイムアタック'][i],x+BOX_W/2,y+14,11,on?'#ff4':'#fff','center');});
   text(PHONE?'タップでスタート':'Enter / タップでスタート',W/2,156,12,'#fff','center');
-  text(PHONE?'傾けて曲がる ・ 画面タップでダッシュ':'←→ コース ・ T モード ・ N 昼夜'+(mode=='ta'?' ・ G ゴースト':''),W/2,169,9,'#8df','center');
+  text(PHONE?'傾けて曲がる ・ 画面タップでダッシュ':'←→ コース ・ T モード ・ N 昼夜 ・ H 画質'+(mode=='ta'?' ・ G ゴースト':''),W/2,169,9,'#8df','center');
   if(mode=='ta'){const[x,y,w,h]=GHOST_BOX,b=bests[course];rect('#8a8f98',x,y,w,h);rect('#222222',x+1,y+1,w-2,h-2);
    text('ゴースト '+(ghostOn?'表示':'非表示')+' ・ '+(b?'ベスト '+fmt(b.time):'記録なし'),W/2,y+11,9,ghostOn?'#fff':'#8a8f98','center');}
-  TIME_BOX.forEach(([x,y],i)=>{const on=night==(i==1);frame(x,y,TIME_W,TIME_H,on);text(['ひる','よる'][i],x+TIME_W/2,y+13,11,on?'#ff4':'#fff','center');});}
+  TIME_BOX.forEach(([x,y],i)=>{const on=night==(i==1);frame(x,y,TIME_W,TIME_H,on);text(['ひる','よる'][i],x+TIME_W/2,y+13,11,on?'#ff4':'#fff','center');});
+  GFX_BOX.forEach(([x,y],i)=>{const on=hd==(i==1);frame(x,y,TIME_W,TIME_H,on);text(['SFC風','高精細'][i],x+TIME_W/2,y+13,10,on?'#ff4':'#fff','center');});}
  if(state=='goal'&&newBest)text('ベストタイム更新！',W/2,me.win?94:166,12,'#4df','center');
  if(state=='goal'&&me.win){text('優勝！',W/2,62,24,'#ff4','center');text('タイム '+fmt(me.fin),W/2,78,12,'#fff','center');if(time-me.fin>5)text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W-6,H-6,9,'#fff','right');}
  if(state=='goal'&&!me.win){rect('rgba(0,0,0,.6)',W/2-110,60,220,90);text(mode=='race'?'ゴール！ '+rank()+'位':'ゴール！',W/2,90,22,'#ff4','center');text('タイム '+fmt(me.fin),W/2,114,14,'#fff','center');text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W/2,138,11,'#fff','center');}}
@@ -1417,6 +1436,9 @@ function buildLut(){ // RGB各5ビット → 256色固定パレット の早見�
 const gl=glc.getContext('webgl',{antialias:false,alpha:false});
 let U={},ovTex;
 const LUT=buildLut();
+// 地面の拡大のしかた: SFC風はドットのまま、高精細はなめらか
+function mapFilter(){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,U.mapTex);
+ for(const k of[gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,hd?gl.LINEAR:gl.NEAREST);}
 function initGL(){
  const sh=(type,src)=>{const o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o;};
  const pr=gl.createProgram();
@@ -1426,39 +1448,44 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform sampler2D map,skid,over,lut,light;uniform float night;uniform vec2 cam,dir;uniform vec4 start;uniform float half_;
+uniform sampler2D map,skid,over,lut,light;uniform float night;uniform vec2 cam,dir;uniform vec4 start;uniform float half_,q_,gw,xs;uniform vec4 cars[8];
 void main(){
- vec2 px=vec2(gl_FragCoord.x,${H}.-gl_FragCoord.y);
+ vec2 px=vec2(gl_FragCoord.x/q_,${H}.-gl_FragCoord.y/q_);
  vec3 c=vec3(0.);
  if(px.y>${HOR}.){
-  float dist=${CH*F}./(px.y-${HOR}.-.5+1.),side=(px.x/${XS}-${W/2}.)*dist/${F}.;
+  float dist=${CH*F}./(px.y-${HOR}.-.5+1.),side=(px.x/xs-${W/2}.)*dist/${F}.;
   vec2 w=cam+dir*dist+vec2(-dir.y,dir.x)*side,uv=w/vec2(${TW}.,${TH}.);
   c=texture2D(map,uv).rgb;
   vec2 r=w-start.xy;float su=dot(r,start.zw),sv=dot(r,vec2(-start.w,start.z));
   if(abs(su)<4.&&abs(sv)<half_)c=vec3(mod(floor((su+4.)/4.)+floor((sv+half_)/(half_/11.)),2.)>.5?.067:1.);
   if(texture2D(skid,uv).r>.5)c=vec3(.09,.09,.10);
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)c=vec3(.553,.545,.525);
-  if(night>.5){float l=texture2D(light,uv).r;c=c*(vec3(.24,.27,.45)+l*vec3(1.15,.93,.60));}
+  if(night>.5){float l=texture2D(light,uv).r,add=0.;
+   // 車の後ろの路面は、背面の灯りで照らされる
+   for(int i=0;i<8;i++){vec2 d=w-cars[i].xy,f=cars[i].zw;float back=-dot(d,f),lat=dot(d,vec2(-f.y,f.x));
+    if(back>-1.&&back<16.)add+=clamp(1.-back/16.,0.,1.)*clamp(1.-abs(lat)/(6.+back*.8),0.,1.);}
+   c=c*(vec3(.24,.27,.45)+l*vec3(1.15,.93,.60))+(c*.5+.22)*vec3(1.,.30,.14)*add;}
  }
- vec4 o=texture2D(over,px/vec2(${GW}.,${H}.));
+ vec4 o=texture2D(over,px/vec2(gw,${H}.));
  float a=floor(o.a*4.+.5)/4.; // 半透明は4段階にしてドットの輪郭をはっきりさせる
  c=mix(c,o.rgb,a);
  vec3 q=floor(c*255./8.);q=min(q,31.);
  float slice=mod(q.b,8.),row=floor(q.b/8.);
  if(night>.5)gl_FragColor=vec4(floor(c*31.+.5)/31.,1.);
+ else if(q_>1.5)gl_FragColor=vec4(c,1.);
  else gl_FragColor=texture2D(lut,vec2(slice*32.+q.r+.5,row*32.+q.g+.5)/vec2(256.,128.));}`));
  gl.linkProgram(pr);gl.useProgram(pr);
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  const p=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);
  for(const n of['map','skid','over','lut','cam','dir','start','half_'])U[n]=gl.getUniformLocation(pr,n);
- gl.uniform1i(U.map,0);gl.uniform1i(U.skid,1);gl.uniform1i(U.over,2);gl.uniform1i(U.lut,3);gl.uniform1i(gl.getUniformLocation(pr,'light'),4);U.night=gl.getUniformLocation(pr,'night');gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+ gl.uniform1i(U.map,0);gl.uniform1i(U.skid,1);gl.uniform1i(U.over,2);gl.uniform1i(U.lut,3);gl.uniform1i(gl.getUniformLocation(pr,'light'),4);U.night=gl.getUniformLocation(pr,'night');for(const n of['q_','gw','xs','cars'])U[n]=gl.getUniformLocation(pr,n);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
  const tex=unit=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
   for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
   for(const k of[gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);return t;};
- tex(0);
+ U.mapTex=tex(0);
  let src=mapCv;const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
  if(TW>max){src=document.createElement('canvas');src.width=max;src.height=Math.round(max*TH/TW);src.getContext('2d').drawImage(mapCv,0,0,src.width,src.height);}
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);mapFilter();
  tex(1);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,SW,SH2,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,skidMap);
  ovTex=tex(2);
  tex(3);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,128,0,gl.RGBA,gl.UNSIGNED_BYTE,LUT);
@@ -1473,7 +1500,8 @@ function present(cx,cy,fx,fy){
  if(skidDirty){const[x0,y0,x1,y1]=skidDirty,w=x1-x0,h=y1-y0,b=new Uint8Array(w*h);for(let j=0;j<h;j++)b.set(skidMap.subarray((y0+j)*SW+x0,(y0+j)*SW+x1),j*w);
   gl.texSubImage2D(gl.TEXTURE_2D,0,x0,y0,w,h,gl.LUMINANCE,gl.UNSIGNED_BYTE,b);skidDirty=null;}
  gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,ov);
- {const p=path[0],d=Math.atan2(path[2].y-p.y,path[2].x-p.x);gl.uniform4f(U.start,p.x,p.y,Math.cos(d),Math.sin(d));gl.uniform1f(U.half_,wid[0]);gl.uniform1f(U.night,night?1:0);}
+ {const p=path[0],d=Math.atan2(path[2].y-p.y,path[2].x-p.x);gl.uniform4f(U.start,p.x,p.y,Math.cos(d),Math.sin(d));gl.uniform1f(U.half_,wid[0]);gl.uniform1f(U.night,night?1:0);gl.uniform1f(U.q_,Q);gl.uniform1f(U.gw,GW);gl.uniform1f(U.xs,XS);
+  const a=new Float32Array(32);karts.forEach((k,i)=>a.set(absent(k)?[-9999,-9999,1,0]:[k.x,k.y,Math.cos(k.a),Math.sin(k.a)],i*4));gl.uniform4fv(U.cars,a);}
  gl.uniform2f(U.cam,cx,cy);gl.uniform2f(U.dir,fx,fy);gl.drawArrays(gl.TRIANGLES,0,3);
 }
 glc.addEventListener('webglcontextlost',e=>e.preventDefault());
