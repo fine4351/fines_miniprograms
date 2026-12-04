@@ -361,6 +361,29 @@ let mode='race';
 const absent=k=>mode=='ta'&&!k.player; // 出走していない車
 function setMode(m){if(m==mode||state!='title')return;mode=m;reset();beep(m=='ta'?990:520,.1);}
 const MODE_BOX=[[W/2-118,122],[W/2+4,122]],MODE_H=20;
+// ---- 追手町筋の応援の人(両側の歩道) ----
+const cheer=[];
+{const idx=run('G');let r=11;const rand=()=>(r=r*16807%2147483647)/2147483647; // 毎回同じ並びになる乱数
+ for(let n=3;n<idx.length-3;n+=4)for(const sd of[-1,1]){if(rand()<.15)continue;
+  const m=1+(rand()*3|0);for(let j=0;j<m;j++){const i=idx[Math.min(idx.length-1,n+(rand()*3|0))],q=side(i,sd*(wid[i]+EDGE*K+4+j*9+rand()*4));
+   if(edgeDist(q.x,q.y)<EDGE*K)continue; // 曲がり角などでコースに入る位置には立たせない
+   cheer.push({x:q.x,y:q.y,shirt:['#e0262e','#2356c0','#f4f4f0','#ffd83a','#1f8a5a','#e8569a','#7a2ca8','#f08a10'][rand()*8|0],
+    pants:['#222a55','#222222','#8a8f98','#6b4a2e'][rand()*4|0],hair:['#2a1a14','#222222','#6b3f1f'][rand()*3|0],
+    kind:rand()*4|0,tall:.82+rand()*.26,ph:rand()*6.28});}}}
+// kind 0:両手を振る 1:小旗 2:うちわ 3:片手を上げる
+function drawCheer(x,y,s,q){
+ s*=q.tall;const t=performance.now()/1000*6+q.ph,hop=Math.max(0,Math.sin(t))*1.4,wave=Math.sin(t*1.7),
+  R=(c,a,b,w,h)=>rect(c,x+a*s,y+(b-hop)*s,w*s,h*s);
+ if(s<.8){R(q.pants,-2,-5,4,5);R(q.shirt,-2.5,-10,5,5);R('#f4c9a0',-1.5,-13,3,3);return;}
+ R(q.pants,-2.2,-5.5,1.9,5.5);R(q.pants,.3,-5.5,1.9,5.5);R(q.shirt,-2.8,-11,5.6,5.8);
+ R('#f4c9a0',-1.8,-14.4,3.6,3.5);R(q.hair,-2,-15.4,4,1.6);R('#2a1a14',-1,-13,.6,.6);R('#2a1a14',.5,-13,.6,.6);
+ const up=(sd,dx)=>{const ax=sd<0?-4.4:2.8;R(q.shirt,ax,-12.5,1.6,3);R('#f4c9a0',ax+dx*sd,-15,1.6,2.6);};
+ const down=sd=>{const ax=sd<0?-4.4:2.8;R(q.shirt,ax,-10.8,1.6,3.4);R('#f4c9a0',ax,-7.4,1.6,1.4);};
+ if(q.kind==0){up(-1,wave);up(1,-wave);}
+ else if(q.kind==1){down(-1);up(1,0);R('#d9a866',3.4+wave,-20,.7,6);R('#e0262e',4+wave,-20,4.5,3);}
+ else if(q.kind==2){down(-1);up(1,wave);R('#f4f4f0',2.4+wave*2,-19,4.6,4.4);R('#2cb8c8',3.4+wave*2,-18,2.6,2.2);}
+ else{up(-1,wave*1.6);down(1);}
+}
 // レース
 const COL=['#c0281e','#2356c0','#e0a010','#8a8f98','#e06a10','#8a2a9a','#d8508a','#eee'];
 let karts,me,state,time,count,msg,msgT;
@@ -703,6 +726,7 @@ function render(){
   r('#c89a50',22,0,18,4);r('#fff',25,4,12,12);r('#fff',24,15,14,11);r('#fff',24,26,3,4);r('#fff',35,26,3,4);r('#fff',20,14,4,12);r('#d33',25,14,12,2);r('#222',28,21,2,2);r('#222',33,21,2,2);}});
   const gh=ghostAt(time);
  if(gh&&!me.win&&(gh.x-cx)*fx+(gh.y-cy)*fy>=CB-2)add(gh,o=>drawGhost(o.sx,o.sy,o.s*.45,Math.max(-3,Math.min(3,angd(gh.a-ca)*4))));
+ cheer.forEach(q=>add(q,o=>drawCheer(o.sx,o.sy,o.s*.9,q)));
  tataki.forEach(q=>{if(q.off<=0)add(q,o=>drawTataki(o.sx,o.sy,o.s*.6,performance.now()/1000));});
  const vis=list.sort((a,b)=>b.z-a.z).filter(o=>o.z>=CB-8);
  vis.forEach(o=>o.fn(o));
