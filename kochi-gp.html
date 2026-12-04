@@ -25,14 +25,17 @@ body.phone #touch{display:block}
 #touch div.on{filter:brightness(1.5)}
 #fs{position:fixed;z-index:9;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));width:auto;height:36px;padding:0 10px;border-radius:8px;border:2px solid #ccc;background:rgba(40,40,40,.8);font-size:13px;font-weight:bold}
 #fstip{display:none;position:fixed;z-index:9;left:8px;top:52px;max-width:min(300px,90vw);padding:10px 12px;border-radius:8px;background:#fff;color:#111;font-size:13px;line-height:1.6}
+#pause{display:none;position:fixed;z-index:8;right:calc(10px + (var(--b) - var(--p))/2 + env(safe-area-inset-right));top:calc(50% - var(--p)/2);width:var(--p);height:var(--p);padding:0;border-radius:50%;border:3px solid #ddd;box-sizing:border-box;background:rgba(60,60,60,.8);font-size:calc(var(--p)*.19);font-weight:bold}
+:root{--p:min(72px,20vmin)}
 </style></head><body><div id="wrap">
 <canvas id="c" width="320" height="224"></canvas>
 <div id="stat"></div>
-<div id="help">↑/Z アクセル　↓ ブレーキ　←→ ハンドル　Shift/X ドリフト　Space ダッシュ　Enter スタート・やり直し　M 音　C 表示の切替</div>
+<div id="help">↑/Z アクセル　↓ ブレーキ　←→ ハンドル　Shift/X ドリフト　Space ダッシュ　Enter スタート・やり直し　M 音　C 表示の切替　P 一時停止</div>
 <div id="pad"><div><button data-k="L">◀</button><button data-k="R">▶</button><button id="col">表示<br>切替</button></div>
 <div><button data-k="I">ダッシュ</button><button data-k="D">ドリフト</button><button data-k="B">ブレーキ</button><button data-k="A">アクセル</button></div></div>
 </div>
 <button id="fs">⛶ 全画面</button><div id="fstip"></div>
+<button id="pause">❚❚<br>ポーズ</button>
 <div id="touch"><div id="brk">ブレーキ</div><div id="acc">アクセル</div></div>
 <script>
 const W=320,H=224,HOR=78,F=170,CH=28,CB=40,TW=3400,TH=2600,K=2;
@@ -45,7 +48,7 @@ let raw=[];ROUTE.forEach((a,i)=>{const b=ROUTE[(i+1)%ROUTE.length],n=Math.ceil(M
 for(let r=0;r<3;r++)raw=raw.map((_,i)=>{let x=0,y=0;for(let o=-4;o<=4;o++){const p=raw[(i+o+raw.length)%raw.length];x+=p.x;y+=p.y;}return{x:x/9,y:y/9,t:raw[i].t};});
 raw.reverse();
 const sx0=P([560,0]).x;let si=0,sb=1e9;raw.forEach((p,i)=>{const d=Math.hypot(p.x-sx0,p.y-P([0,112]).y);if(d<sb){sb=d;si=i;}});
-const path=raw.slice(si).concat(raw.slice(0,si)),LAPS=1;let N=path.length,HALF=34,RAIL=52;
+const path=raw.slice(si).concat(raw.slice(0,si)),LAPS=3;let N=path.length,HALF=34,RAIL=52;
 const RED=40,PURPLE=20,EDGE=11;
 let wid=path.map(p=>p.t=='R'||p.t=='G'?RED:PURPLE);
 for(let r=0;r<2;r++)wid=wid.map((_,i)=>{let t=0;for(let o=-4;o<=4;o++)t+=wid[(i+o+N)%N];return t/9;});
@@ -170,7 +173,7 @@ document.getElementById('col').onclick=e=>{toggleColor();e.currentTarget.blur();
 document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();audio();key[k]=1;if(state=='title')start();else if(state=='goal'&&k=='A')retry();};
  b.onpointerup=b.onpointercancel=b.onpointerleave=()=>key[k]=0;});
 const PHONE=matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0;
-cv.onpointerdown=()=>{if(PHONE){if(state=='race')tapDash=true;return;}audio();if(state=='title')start();else if(state=='goal')retry();};
+cv.onpointerdown=()=>{if(PHONE){if(state=='race'&&!paused)tapDash=true;return;}audio();if(state=='title')start();else if(state=='goal')retry();};
 // ---- スマートフォン: 傾きで曲がる ----
 let tapDash=false,tiltRaw=null,tiltZero=0,asked=false;
 const DEAD=4,FULL=25; // 度: この角度までは直進 / この角度で最大
@@ -196,11 +199,19 @@ if(PHONE){document.body.classList.add('phone');
   el.onpointerdown=e=>{e.preventDefault();audio();pid=e.pointerId;el.setPointerCapture(pid);key[k]=1;el.classList.add('on');if(k=='B')brakeAt=performance.now();};
   const up=e=>{if(e.pointerId!==pid)return;pid=null;key[k]=0;el.classList.remove('on');
    // 大きく傾けながらブレーキを短くタップ → ドリフト
-   if(k=='B'&&e.type=='pointerup'&&performance.now()-brakeAt<250&&Math.abs(tiltSteer())>.6&&state=='race'){key.D=1;driftDir=Math.sign(tiltSteer());}};
+   if(k=='B'&&e.type=='pointerup'&&performance.now()-brakeAt<250&&Math.abs(tiltSteer())>.6&&state=='race'&&!paused){key.D=1;driftDir=Math.sign(tiltSteer());}};
   el.onpointerup=el.onpointercancel=el.onlostpointercapture=up;
   if(k=='A')el.addEventListener('click',go);}
 }
 let driftDir=0;
+// ---- 一時停止 ----
+let paused=false;
+const pauseBtn=document.getElementById('pause');
+function setPause(v){paused=v&&(state=='count'||state=='race');tapDash=false;}
+function showPause(){const on=PHONE&&(state=='count'||state=='race'),h=paused?'▶<br>再開':'❚❚<br>ポーズ';
+ pauseBtn.style.display=on?'block':'none';if(pauseBtn.innerHTML!==h)pauseBtn.innerHTML=h;}
+pauseBtn.onpointerdown=e=>{e.preventDefault();audio();setPause(!paused);showPause();};
+addEventListener('keydown',e=>{if(e.code=='KeyP'&&!e.repeat)setPause(!paused);});
 // ---- 全画面 ----
 {const btn=document.getElementById('fs'),tip=document.getElementById('fstip'),root=document.documentElement;
  const enter=root.requestFullscreen||root.webkitRequestFullscreen,leave=document.exitFullscreen||document.webkitExitFullscreen;
@@ -222,7 +233,7 @@ const COL=['#c0281e','#2356c0','#e0a010','#8a8f98','#e06a10','#8a2a9a','#d8508a'
 let karts,me,state,time,count,msg,msgT;
 function dirAt(i){const a=path[(i+N)%N],b=path[(i+3)%N];return Math.atan2(b.y-a.y,b.x-a.x);}
 function reset(){sprStat.peak={total:0,line:0,tiles:0};for(let i=skids.length-2;i>=0;i-=2)map[skids[i]]=skids[i+1];skids=[];
- state='title';time=0;count=0;msgT=0;karts=[];
+ state='title';paused=false;time=0;count=0;msgT=0;karts=[];
  for(let i=0;i<8;i++){const idx=N-3-i*3,p=path[idx],a=dirAt(idx),sd=(i%2?1:-1)*24;
   karts.push({x:p.x-Math.sin(a)*sd,y:p.y+Math.cos(a)*sd,a,v:0,idx,total:idx-N,col:COL[i===7?0:i+1],player:i===7,skill:202-i*5,lane:(i%2?1:-1)*(6+i),boost:0,items:3,drift:0,charge:0,steer:0,fin:0,vx:0,vy:0,hop:0,dist:0});}
  me=karts[7];}
@@ -832,6 +843,7 @@ function hud(){
  if(msgT>0&&(state=='race'||msg=='通常の表示'||msg=='スーパーファミコン風'))text(msg,W/2,90,18,'#fff','center');
  if(state=='count')text(Math.floor(count),W/2,100,48,'#ff4','center');
  if(PHONE&&tiltRaw==null&&(state=='count'||state=='race'))text('傾きセンサーが使えません',W/2,60,12,'#f88','center');
+ if(paused){rect('rgba(0,0,0,.5)',80,72,160,48);text('一時停止',W/2,104,22,'#ff4','center');}
  if(state=='title'){rect('rgba(0,0,0,.55)',40,70,240,70);text('高知まちなかGP',W/2,98,22,'#ff4','center');if(preload.done){if(PHONE){text('タップでスタート',W/2,118,12,'#fff','center');text('傾けて曲がる ・ 画面タップでダッシュ',W/2,134,9,'#8df','center');}else text('Enter / タップでスタート',W/2,124,12,'#fff','center');}else{text('準備中 '+Math.floor(preload.i/preload.total*100)+'%',W/2,120,12,'#fff','center');rect('#555',80,127,160,6);rect('#ff4',80,127,160*preload.i/preload.total,6);}}
  if(state=='goal'&&me.win){text('優勝！',W/2,62,24,'#ff4','center');text('タイム '+fmt(me.fin),W/2,78,12,'#fff','center');if(time-me.fin>5)text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W-6,H-6,9,'#fff','right');}
  if(state=='goal'&&!me.win){rect('rgba(0,0,0,.6)',50,60,220,90);text('ゴール！ '+rank()+'位',W/2,90,22,'#ff4','center');text('タイム '+fmt(me.fin),W/2,114,14,'#fff','center');text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W/2,138,11,'#fff','center');}}
@@ -840,8 +852,8 @@ const FD=1000/60;
 function loop(t){requestAnimationFrame(loop);
  // 画面の更新速度が速くても、描画は毎秒60コマに固定する
  if(t<due-2)return;due+=FD;if(t>due)due=t+FD;
- if(!preload.done)preloadStep();accum+=Math.min(.1,(t-last)/1000||0);last=t;while(accum>=1/60){step(1/60);accum-=1/60;}render();
- if(vol){osc.frequency.value=45+Math.abs(me.v)*.7;vol.gain.value=(!mute&&(state=='race'||state=='count'))?.025:0;}}
+ if(!preload.done)preloadStep();accum+=Math.min(.1,(t-last)/1000||0);last=t;if(paused)accum=0;while(accum>=1/60){step(1/60);accum-=1/60;}render();showPause();
+ if(vol){osc.frequency.value=45+Math.abs(me.v)*.7;vol.gain.value=(!mute&&!paused&&(state=='race'||state=='count'))?.025:0;}}
 map=new Uint32Array(m.getImageData(0,0,TW,TH).data.buffer);
 // 右上の小地図用に縮小版を作り、大きな元の画像は破棄する
 const miniCv=document.createElement('canvas');miniCv.width=85;miniCv.height=Math.round(85*TH/TW);
