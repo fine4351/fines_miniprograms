@@ -334,7 +334,7 @@ function takeTataki(k){
   q.off=1;k.tataki=TATAKI_TIME;msg='カツオのタタキ！';msgT=1.2;beep(784,.1);setTimeout(()=>beep(1175,.25),90);}
 }
 // ---- ゴースト: コースごとに、いちばん速いタイムの走行データだけを残す ----
-const REC_HZ=15,ghostKey=n=>'kochiGP.ta.v'+n+'.course'+n; // コース2はスタート位置を変えたのでv2
+const REC_HZ=15,ghostKey=n=>'kochiGP.ta.f'+n+'.course'+n; // f = 摩擦円を入れた版の記録
 const bests={}; // コース番号 → {time, d:[x,y,向き*100,ずれ*100, ...]}
 for(const n of[1,2])try{const v=JSON.parse(localStorage.getItem(ghostKey(n)));if(v&&v.time>0&&Array.isArray(v.d))bests[n]=v;}catch(e){}
 let rec=[],recSaved=false,ghostRun=null,newBest=false,ghostOn=true;
@@ -406,9 +406,9 @@ function progress(k){let best=1e9,bi=k.idx;for(let o=-12;o<=18;o++){const i=(k.i
  let dlt=bi-k.idx;if(dlt>N/2)dlt-=N;if(dlt<-N/2)dlt+=N;const before=Math.floor(k.total/N);k.total+=dlt;k.idx=bi;k.dist=Math.sqrt(best);
  const lap=Math.floor(k.total/N);if(!k.fin&&lap>=LAPS){k.fin=time;if(k.player){state='goal';k.win=mode=='race'&&karts.every(o=>o===k||!o.fin);if(k.win){k.vWin=k.v;k.drift=k.slip=0;}beep(880,.6);}}
  else if(k.player&&lap>before&&lap>0&&lap>(k.maxLap||0)){k.maxLap=lap;for(const q of tataki)q.off=0;msg=lap==LAPS-1?'ファイナルラップ！':'ラップ '+(lap+1);msgT=2;beep(660,.3);}}
-function respawn(k){const p=path[k.idx];k.x=p.x;k.y=p.y;k.a=dirAt(k.idx);k.v=0;k.vx=k.vy=0;k.drift=k.charge=k.slip=k.wheel=k.tataki=0;if(k.player){msg='コースに復帰';msgT=1.2;beep(150,.4);}}
+function respawn(k){const p=path[k.idx];k.x=p.x;k.y=p.y;k.a=dirAt(k.idx);k.v=0;k.vx=k.vy=0;k.drift=k.charge=k.slip=k.wheel=k.tataki=k.kick=0;if(k.player){msg='コースに復帰';msgT=1.2;beep(150,.4);}}
 const angd=a=>Math.atan2(Math.sin(a),Math.cos(a));
-// ---- 横Gとタイヤ摩擦の早見表(スーパーファミコン風のルックアップテーブル) ----
+// ---- ライバル車用の横Gとタイヤ摩擦の早見表 ----
 // 起動時に一度だけ計算し、走行中は[速さ32段][ハンドル17段]を引くだけ。値は整数(1/256単位)
 //  GRIP: 曲がるのにグリップを使った残り=加速に回せる割合(摩擦円)
 //  DRAG: タイヤがこすれて1コマで失う速さ
@@ -416,6 +416,36 @@ const GRIP=new Uint8Array(32*17),DRAG=new Uint16Array(32*17);
 for(let s=0;s<32;s++)for(let h=0;h<17;h++){const q=Math.min(1,(s*8+4)/210)*h/16; // 横Gの大きさ 0〜1
  GRIP[s*17+h]=Math.round(255*Math.sqrt(1-.65*q*q));
  DRAG[s*17+h]=Math.round(80*q*q/60*256);}
+// ---- 自車の摩擦円 ----
+// 前後の力(アクセル・ブレーキ)と横の力(旋回)の合計は、タイヤの限界の楕円を超えられない。
+// 足りないぶんは車の向き(a)と進む向き(a-slip)がずれて、後ろが流れる。
+const AX=200,AY=340,SLIP_MAX=.65; // 前後の限界, 横の限界(速さ×向きを変える速さ), 流れる角度の上限
+function tyre(k,dt,acc,brake,steer,off){
+ const free=k.boost>0||k.tataki>0; // ダッシュ・タタキの加速はグリップを使わない
+ if(key.D&&!k.dkey&&steer&&k.v>70)k.kick=Math.sign(steer);
+ if(key.D&&steer&&!k.kick&&k.v>70&&!k.drift)k.kick=Math.sign(steer);
+ if(!key.D||k.v<50)k.kick=0;
+ const sp=Math.abs(k.v),dir=k.v<0?-1:1;
+ let head=(k.kick?k.kick*1.4+k.wheel*.8:k.wheel*1.9)*Math.min(1,sp/60); // 車の向きを変えたい速さ
+ const wantX=(free?0:acc?(k.v<90?105:70):0)-(brake&&k.v>0?170:0);
+ const mu=off&&!free?.7:1,slip=k.slip||0;
+ const want=head+slip*5; // 進む向きを変えたい速さ(ずれは戻ろうとする)
+ const ux=wantX/(AX*mu),uy=sp*want/(AY*mu),m=Math.max(1,Math.hypot(ux,uy));
+ const goRate=want/m; // 円からはみ出したぶんは縮める
+ let ns=slip+(head-goRate)*dt;
+ if(Math.abs(ns)>SLIP_MAX){ns=Math.sign(ns)*SLIP_MAX;head=goRate;} // スピンはしない
+ k.slip=ns;k.a+=head*dt*dir;
+ k.useX=ux/m;k.useY=uy/m;
+ // 速さ
+ if(free){k.v+=260*dt;k.boost=Math.max(0,k.boost-dt);}else if(acc)k.v+=Math.max(0,wantX+(brake?170:0))/m*dt;else k.v-=45*dt;
+ if(brake)k.v-=(k.v>0?170/m:170)*dt;
+ // コーナーと横滑りで失う速さ
+ if(k.v>0&&!free){const q=Math.min(1,Math.abs(k.useY));k.v=Math.max(0,k.v-(45*q*q+40*Math.abs(ns))*(k.kick?.5:1)*dt);}
+ // 流れている状態=ドリフト(煙・タイヤ痕・傾き)
+ if(!k.drift&&Math.abs(ns)>.2&&k.v>70)k.drift=Math.sign(ns);
+ else if(k.drift&&(Math.abs(ns)<.1||k.v<50||Math.sign(ns)!==k.drift)){if(k.charge>1){k.boost=Math.max(k.boost,.7);beep(700,.25);}k.drift=0;k.charge=0;}
+ if(k.drift&&k.kick)k.charge+=dt;
+}
 function update(k,dt){
  let acc,brake,steer;const auto=!k.player||k.fin;
  if(auto){const t=(k.idx+9)%N,p=path[t],d=dirAt(t),off2=(path[t].t=='G'||path[(t+10)%N].t=='G')?Math.sign(k.lane)*(36+Math.abs(k.lane)):k.lane*.6,tx=p.x-Math.sin(d)*off2,ty=p.y+Math.cos(d)*off2;
@@ -428,27 +458,24 @@ function update(k,dt){
  const off=k.dist>wid[k.idx];
  if(!auto){
   if(key.I&&!k.used&&k.items>0){k.items--;k.boost=1.1;beep(520,.4);}k.used=key.I;
-  if(key.D&&!k.dkey){k.hop=.2;}k.dkey=key.D;
-  if(key.D&&steer&&!k.drift&&k.v>70)k.drift=Math.sign(steer);
-  if(k.drift&&(!key.D||k.v<50)){if(k.charge>1){k.boost=Math.max(k.boost,.7);beep(700,.25);}k.drift=0;k.charge=0;}
-  if(k.drift)k.charge+=dt;
+  if(key.D&&!k.dkey){k.hop=.2;}
  }
  let max=auto?k.skill:210;if(off&&k.boost<=0)max=80;if(k.boost>0)max=210;
  const fast=k.tataki>0;if(fast){max=TATAKI_MAX;k.tataki-=dt;}
-  const tbl=Math.min(31,Math.max(0,k.v)>>3)*17+(Math.min(1,Math.abs(k.wheel||0))*16+.5|0); // 早見表の位置
- if(k.boost>0||fast){k.v+=260*dt;k.boost=Math.max(0,k.boost-dt);}else if(acc)k.v+=(k.v<90?105:70)*GRIP[tbl]/256*dt;else k.v-=45*dt;
- if(brake)k.v-=170*dt;
+ if(auto)k.wheel=steer;else k.wheel=(k.wheel||0)+Math.max(-5*dt,Math.min(5*dt,steer-(k.wheel||0)));
+ const tbl=Math.min(31,Math.max(0,k.v)>>3)*17+(Math.min(1,Math.abs(k.wheel||0))*16+.5|0); // 早見表の位置(ライバル用)
+ if(!auto){tyre(k,dt,acc,brake,steer,off);k.dkey=key.D;}
+ else{if(k.boost>0||fast){k.v+=260*dt;k.boost=Math.max(0,k.boost-dt);}else if(acc)k.v+=(k.v<90?105:70)*GRIP[tbl]/256*dt;else k.v-=45*dt;
+  if(brake)k.v-=170*dt;}
  if(k.v>max)k.v=Math.max(max,k.v-220*dt);
- // タイヤの摩擦で減速(ドリフト中は半分、ダッシュ中はなし)
- if(k.v>0&&k.boost<=0&&!fast)k.v=Math.max(0,k.v-(DRAG[tbl]>>(k.drift?1:0))/256);k.v=Math.max(brake?-40:0,k.v);
+ // ライバルと惰性走行のタイヤの摩擦
+ if(auto&&k.v>0&&k.boost<=0&&!fast)k.v=Math.max(0,k.v-DRAG[tbl]/256);k.v=Math.max(brake?-40:0,k.v);
  if(fast)k.v=Math.min(k.v,TATAKI_MAX);
  // 優勝: 10km/hまで徐々に減速
  if(k.win){k.boost=k.tataki=0;k.vWin=Math.max(10,k.vWin-45*dt);k.v=k.vWin;}
- if(auto)k.wheel=steer;else k.wheel=(k.wheel||0)+Math.max(-5*dt,Math.min(5*dt,steer-(k.wheel||0)));
- let turn=k.wheel*(auto?3.2:1.9);if(k.drift)turn=k.drift*1.6+k.wheel*.9;
- // slip: 車の向きと進む向きのずれ(後ろが外へ流れる)
- k.slip=(k.slip||0)+((k.drift?k.drift*(.45+.12*k.wheel*k.drift):0)-(k.slip||0))*Math.min(1,(k.drift?5:3)*dt);
- k.a+=turn*Math.min(1,Math.abs(k.v)/60)*dt*(k.v<0?-1:1);
+ if(auto){ // ライバル、またはゴール後の自動走行
+  k.slip=(k.slip||0)*(1-Math.min(1,3*dt));k.drift=k.kick=0;
+  k.a+=k.wheel*3.2*Math.min(1,Math.abs(k.v)/60)*dt*(k.v<0?-1:1);}
  const go=k.a-(k.slip||0);k.x+=(Math.cos(go)*k.v+k.vx)*dt;k.y+=(Math.sin(go)*k.v+k.vy)*dt;k.vx*=1-4*dt;k.vy*=1-4*dt;k.hop=Math.max(0,k.hop-dt);
  progress(k);
  if(!auto)takeTataki(k);
