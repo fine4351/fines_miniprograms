@@ -253,8 +253,8 @@ const CHORD=[[38,[62,65,69]],[34,[62,65,70]],[36,[64,67,72]],[33,[64,69,73]],
 let bgmGain,echoIn,noiseBuf,bgmStep=0,bgmNext=0;
 const hz=n=>440*Math.pow(2,(n-69)/12);
 function bgmSetup(){
- const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.connect(ac.destination);
- bgmGain=ac.createGain();bgmGain.gain.value=.5;bgmGain.connect(comp);
+ const comp=ac.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=8;comp.attack.value=.004;comp.release.value=.12;comp.connect(ac.destination);
+ bgmGain=ac.createGain();bgmGain.gain.value=.45;bgmGain.connect(comp);
  echoIn=ac.createGain();echoIn.gain.value=.45;const d=ac.createDelay(1),fb=ac.createGain(),lp=ac.createBiquadFilter();d.delayTime.value=.3;fb.gain.value=.32;lp.frequency.value=3000;
  echoIn.connect(d);d.connect(lp);lp.connect(fb).connect(d);lp.connect(bgmGain);
  noiseBuf=ac.createBuffer(1,ac.sampleRate*.3|0,ac.sampleRate);const a=noiseBuf.getChannelData(0);let r=1;for(let i=0;i<a.length;i++){r=r*16807%2147483647;a[i]=r/1073741823.5-1;}
@@ -279,27 +279,32 @@ function lead(n,t,len,v){const f=hz(n),lp=ac.createBiquadFilter(),g2=ac.createGa
  l.frequency.value=6;lg.gain.setValueAtTime(0,t+.18);lg.gain.linearRampToValueAtTime(f*.011,t+.4);l.connect(lg);
  for(const[type,det]of[['sawtooth',1],['square',1.005]]){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f*det*.955,t);o.frequency.exponentialRampToValueAtTime(f*det,t+.05);lg.connect(o.frequency);o.connect(lp);o.start(t);o.stop(t+len+.02);}
  lp.connect(g2);g2.connect(bgmGain);g2.connect(echoIn);l.start(t);l.stop(t+len+.02);}
+// 低音: 倍音のある波を絞って鳴らす(スマホのスピーカーでも聞こえる)+下の正弦波
+function bass(n,t,len,v){const f=hz(n),lp=ac.createBiquadFilter(),g2=ac.createGain();lp.type='lowpass';lp.Q.value=6;lp.frequency.setValueAtTime(1500,t);lp.frequency.exponentialRampToValueAtTime(220,t+len);
+ g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(v,t+.006);g2.gain.setValueAtTime(v,t+len*.7);g2.gain.linearRampToValueAtTime(0,t+len);
+ for(const[type,m,a,out]of[['sawtooth',1,.8,lp],['square',1.003,.35,lp],['sine',1,1.1,g2]]){const o=ac.createOscillator(),k=ac.createGain();o.type=type;o.frequency.value=f*m;k.gain.value=a;o.connect(k).connect(out);o.start(t);o.stop(t+len+.02);}
+ lp.connect(g2);g2.connect(bgmGain);}
 function bgmNote(i,t,e,up){ // i: 16分音符の通し番号, e: その長さ(秒), up: 移調(半音)
  const bar=(i>>4)%MEL.length,k=i%16,[root,ch]=CHORD[bar];
- for(const[s,n,len]of MEL[bar])if(s==k)lead(n+up,t,e*len*.95,.085);
+ for(const[s,n,len]of MEL[bar])if(s==k)lead(n+up,t,e*len*.95,.09);
  // 刻み続けるシンセ
- const seq=[0,1,2,1,0,2,1,2][k%8];fm(ch[seq]+up+(k%8==4?12:0),t,e*.9,bar<4?.085:.035,2,1.4,.25,bar<4);
- // 8分で押すベース
- if(k%2==0)fm(root+up+(k==6||k==14?12:0),t,e*1.7,.32,1,2,.45);
- // 和音のアクセント
- if(k==0||k==6||k==12)for(const n of ch)fm(n+up,t,e*(k==12?3:2),.035,1,2.2,.3);
- // ドラム
- if(k==0||k==8||k==10||(bar>=12&&k%4==0))drum(t,150,45,.12,.55);
- if(k==4||k==12){noise(t,.17,.38,1900,.6);drum(t,230,150,.08,.2);}
- noise(t,k%4==2?.07:.025,k%2?.035:.08,9000,.7,'highpass');
- if((bar==0||bar==4||bar==12)&&k==0)noise(t,.29,.16,6000,.5,'highpass'); // シンバル
- if((bar%4==3)&&k>=10&&(bar>=11||k>=12))drum(t,330-(k-10)*35,100,.1,.3); // フィル
+ const seq=[0,1,2,1,0,2,1,2][k%8];fm(ch[seq]+up+(k%8==4?12:0),t,e*.9,bar<4?.08:.028,2,1.4,.25,bar<4);
+ // うねるベース: オクターブを跳ねる
+ const B={0:0,2:12,3:0,4:12,6:0,7:12,8:0,10:12,11:0,12:10,14:12,15:7}[k];if(B!==undefined&&(bar>=2||k%4==0))bass(root+B+up,t,e*(k%4==0?1.7:.95),k%4==0?.2:.24);
+ // 和音のアクセント(裏拍)
+ if(k%4==2)for(const n of ch)fm(n+up,t,e*1.4,.032,1,2.2,.25);
+ // ドラム: 4つ打ち
+ if(k%4==0){drum(t,170,43,.2,.85);noise(t,.012,.2,3500,1);}
+ if(k==4||k==12){noise(t,.2,.5,1700,.6);noise(t+.012,.14,.3,1200,1);drum(t,240,140,.1,.28);}
+ if(k%4==2)noise(t,.13,.17,8500,.7,'highpass');else noise(t,.025,k%2?.05:.08,9000,.7,'highpass');
+ if(bar%4==0&&k==0)noise(t,.29,.2,6000,.5,'highpass'); // シンバル
+ if(bar%4==3&&k>=(bar%8==7?8:12)){drum(t,340-(k-8)*28,90,.12,.4);noise(t,.07,.12+(k-8)*.025,2500,.8);} // 盛り上げるフィル
 }
 // 少し先の音を予約していく(on: 鳴らすか, fast: ファイナルラップ)
 function bgmTick(on,fast){
  if(!ac||!bgmGain)return;
  if(!on){bgmNext=0;return;}
- const e=60/(fast?160:148)/4,now=ac.currentTime;
+ const e=60/(fast?164:152)/4,now=ac.currentTime;
  if(bgmNext<now)bgmNext=now+.05;
  while(bgmNext<now+.25){bgmNote(bgmStep,bgmNext,e,fast?2:0);bgmStep++;bgmNext+=e;}
 }
@@ -524,7 +529,7 @@ function drawTruck(x,y,s,turn,T,sway,roll=0,part){
  dancerArt(x,y,s,T);
  // ナンバープレート
  if(T.plate){R('#eee',-4,-5.8,8,4.2);R('#1f6b42',-3.6,-5.4,7.2,3.4);
-  if(s>=1.4){const m=g.getTransform(),cx=Math.round(m.a*x+m.e),cy=Math.round(m.d*(y-3.7*s)+m.f);g.save();g.setTransform(1,0,0,1,0,0);
+  if(s>=1.4){const m=g.getTransform(),py=y-3.7*s,cx=Math.round(m.a*x+m.c*py+m.e),cy=Math.round(m.b*x+m.d*py+m.f);g.save();g.setTransform(1,0,0,1,0,0);
    g.fillStyle='#fff';g.fillRect(cx-9,cy-4,19,9);g.fillStyle='#1f6b42';g.fillRect(cx-8,cy-3,17,7);g.fillStyle='#fff';
    const FONT={1:'010110010010111',3:'111001111001111',4:'101101111001001',5:'111100111001111'};
    [...T.plate].forEach((c,i)=>[...(FONT[c]||'')].forEach((v,j)=>{if(+v)g.fillRect(cx-7+i*4+j%3,cy-2+(j/3|0),1,1);}));g.restore();}}
@@ -600,15 +605,22 @@ function render(){
   for(const [u,v,t] of[[q.a,q.b,.16],[q.d,q.c,.84]]){const w=(h)=>at(q.a,q.d,[t,h]),w2=(h)=>at(q.a,q.d,[t<.5?t+.14:t-.14,h]),a=w(30),b=w2(30),c=w2(20),d=w(20);if(ok([a,b,c,d])){face([a,b,c,d],fc[(q.n+(t<.5?0:2))%4]);face([a,b,d],fc[(q.n+1)%4]);}}
   if(q.gate){const[l,r]=q.gate,t=[pr(l.x,l.y,34),pr(r.x,r.y,34),pr(r.x,r.y,48),pr(l.x,l.y,48)];
    for(const v of q.gate){const a=pr(v.x,v.y,0),b=pr(v.x,v.y,48);if(ok([a,b]))rect('#eee',a[0]-F/a[2]*2,b[1],Math.max(1,F/a[2]*4),a[1]-b[1]);}
-   if(ok(t)){face(t,'#b8262a');const wd=Math.abs((t[1][0]+t[2][0])-(t[0][0]+t[3][0]))/2,hg=Math.abs(t[0][1]-t[3][1]);label('帯屋町',(t[0][0]+t[1][0]+t[2][0]+t[3][0])/4,(t[0][1]+t[1][1]+t[2][1]+t[3][1])/4,Math.min(hg*.8,wd/3.4),'#fff',18);}}
+   if(ok(t)){face(t,'#b8262a');const span=Math.hypot(r.x-l.x,r.y-l.y);signText('帯屋町',l,r,35,47,'#fff',Math.max(.04,.5-17/span));}}
  }});});
  crowd.forEach(q=>add(q,o=>drawDancer(o.sx,o.sy,o.s*.9,q.team,q.ph)));
  
  palms.forEach(q=>add(q,o=>palmArt(o.sx,o.sy,o.s)));
  arches.forEach(q=>{if(!seen(q.x,q.y,750))return;list.push({z:depth(q.x,q.y),fn:()=>{const l=pr(q.l.x,q.l.y,0),r=pr(q.r.x,q.r.y,0),lt=pr(q.l.x,q.l.y,44),rt=pr(q.r.x,q.r.y,44),lb=pr(q.l.x,q.l.y,33),rb=pr(q.r.x,q.r.y,33);if(l[2]<12||r[2]<12)return;
   for(const[lo,hi]of[[l,lt],[r,rt]])rect('#bbb',lo[0]-F/lo[2],hi[1],Math.max(1,2*F/lo[2]),lo[1]-hi[1]);face([lt,rt,rb,lb],'#f3eee0');
-  const mx=(lt[0]+rt[0])/2,my=(lt[1]+rt[1]+lb[1]+rb[1])/4,h=Math.abs(lb[1]-lt[1]),fs=Math.min(22,Math.round(h*.75));if(fs>=5){g.font=`bold ${fs}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#c8321e';g.fillText('さえんば',mx,my);g.textBaseline='alphabetic';}}});});
+  const span=Math.hypot(q.r.x-q.l.x,q.r.y-q.l.y);signText('さえんば',q.l,q.r,34,43,'#c8321e',Math.max(.04,.5-18/span));}});});
  const label=(t,x,y,fs,col,max)=>{fs=Math.min(max||20,Math.round(fs));if(fs<5)return;g.font=`bold ${fs}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;g.fillText(t,x,y);g.textBaseline='alphabetic';};
+ // 看板の字: 板の左右の端(A,B)と高さを3Dで投影し、1文字ずつ面の傾きに合わせて貼る
+ const signText=(text,A,B,h0,h1,col,pad,bg)=>{if(pr(A.x,A.y,0)[0]>pr(B.x,B.y,0)[0])[A,B]=[B,A]; // 裏から見ても読める向きにする
+  const at=(t,h)=>pr(A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t,h),whole=[at(0,h1),at(1,h1),at(1,h0),at(0,h0)];if(whole.some(p=>p[2]<12))return;
+  if(bg)face(whole,bg);
+  const cs=[...text],n=cs.length;cs.forEach((c,i)=>{const t0=pad+(1-2*pad)*i/n,t1=pad+(1-2*pad)*(i+1)/n,a=at(t0,h1),b=at(t1,h1),d=at(t1,h0),e=at(t0,h0);
+   const ux=(b[0]+d[0]-a[0]-e[0])/2,uy=(b[1]+d[1]-a[1]-e[1])/2,vx=(e[0]+d[0]-a[0]-b[0])/2,vy=(e[1]+d[1]-a[1]-b[1])/2;if(Math.hypot(vx,vy)<4)return;
+   g.save();g.transform(ux/20,uy/20,vx/20,vy/20,(a[0]+b[0]+d[0]+e[0])/4,(a[1]+b[1]+d[1]+e[1])/4);g.font='bold 19px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;g.fillText(c,0,1,20);g.restore();});};
  // 高知駅
  {const{l,r}=station,mid={x:(l.x+r.x)/2,y:l.y},z=depth(mid.x,mid.y);if(z>30&&z<1600)list.push({z:z+40,fn:()=>{const at=(t,h)=>pr(l.x+(r.x-l.x)*t,l.y,h);
   const quad=(t0,t1,h0,h1,c)=>{const q=[at(t0,h0(t0)),at(t1,h0(t1)),at(t1,h1(t1)),at(t0,h1(t0))];if(q.every(p=>p[2]>14))face(q,c);};
@@ -627,7 +639,7 @@ function render(){
    poly([[-4,48],[-5,54],[-3,59],[3,59],[5,54],[4,48]],'#587a6b');poly([[-2,59],[-1,62],[2,62],[2,59]],'#35504a');
    if(front){poly([[-4,47],[0,36],[4,47],[2,47],[0,41],[-2,47]],'#35504a');poly([[-3,54],[-1,54],[-1,55],[-3,55]],'#223630');poly([[1,54],[3,54],[3,55],[1,55]],'#223630');}
    if(n==1)poly([[-16,2],[-14,36],[-9,42],[-8,2]],'#436055');else poly([[n?9:-9,26],[n?11:-11,28],[n?20:-20,14],[n?18:-18,12]],'#2c423b');
-   if(front&&vis[2]){const a=pr(q.x,q.y+w,22),bw=34*F/a[2];if(bw>16){rect('#e9bd80',a[0]-bw/2,a[1]-bw*.12,bw,bw*.24);label(q.name,a[0],a[1],bw/(q.name.length+.6),'#222',14);}}}});});
+   if(front&&vis[2])signText(q.name,{x:q.x-19,y:q.y+w},{x:q.x+19,y:q.y+w},17,26,'#222',.04,'#e9bd80');}});});
  // ひろめ市場(北向きの入口)
  if(seen(hirome.x,hirome.y,900))list.push({z:depth(hirome.x,hirome.y),fn:()=>{const o=pr(hirome.x,hirome.y,0),u=F/o[2];if(o[2]<20)return;const r=(c,x,y,w,h)=>rect(c,o[0]+x*u,o[1]-(y+h)*u,w*u,h*u);
   r('#d8d4cc',-60,0,120,40);r('#3a2f2a',-30,0,60,28);r('#2f7ea8',-60,28,120,8);for(const x of[-58,-38,36,56])r('#eee',x,0,3,66);r('#9aa3aa',-66,66,132,5);for(let x=-60;x<60;x+=12)r('#777f86',x,62,2,4);
@@ -668,7 +680,7 @@ function loop(t){requestAnimationFrame(loop);
  if(t<due-2)return;due+=FD;if(t>due)due=t+FD;
  accum+=Math.min(.1,(t-last)/1000||0);last=t;if(paused)accum=0;while(accum>=1/60){step(1/60);accum-=1/60;} render();showPause();countFps(t);
  if(vol){osc.frequency.value=45+Math.abs(me.v)*.7;vol.gain.value=(!mute&&!paused&&(state=='race'||state=='count'))?.015:0;}
- if(bgmGain)bgmGain.gain.value=mute||paused?0:.5;
+ if(bgmGain)bgmGain.gain.value=mute||paused?0:.45;
  bgmTick(!paused&&!mute&&!document.hidden&&(state=='race'||state=='goal'),state=='race'&&me.total>=N*(LAPS-1));
  const sb=document.getElementById('snd');if(!SHOWFPS){const t=mute?'♪ 音なし':'♪ 音あり';if(sb.textContent!==t)sb.textContent=t;}}
 // 右上の小地図
