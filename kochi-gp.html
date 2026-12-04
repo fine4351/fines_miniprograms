@@ -40,7 +40,7 @@ body.phone #snd{display:block}
 <div id="touch"><div id="brk">ブレーキ</div><div id="acc">アクセル</div></div>
 <script>
 const H=224,HOR=78,F=170,CH=28,CB=40,TW=3400,TH=2600,K=2,W=320,GW=256,XS=GW/W; // 描く座標は320x224、実際の画面は256x224
-const glc=document.getElementById('c'),cv=glc,ov=document.createElement('canvas');ov.width=GW;ov.height=H;const g=ov.getContext('2d'); // ov: 地面以外を描く
+const glc=document.getElementById('c'),cv=glc,ov=document.createElement('canvas');ov.width=GW;ov.height=H;let g=ov.getContext('2d'); // ov: 地面以外を描く
 // 地図(926x694)の座標 → ワールド座標
 const P=p=>({x:p[0]*1.7+60,y:p[1]*1.7+60});
 const ROUTE=[[35,101,'R'],[140,100,'R'],[300,104,'R'],[450,108,'R'],[600,113,'R'],[703,119,'P'],[692,170,'P'],[681,250,'P'],[676,330,'P'],[672,413,'P'],[720,418,'P'],[778,427,'Y'],[775,500,'Y'],[766,570,'Y'],[752,636,'R'],[700,630,'R'],[600,616,'R'],[500,600,'R'],[440,610,'R'],[403,598,'R'],[405,540,'R'],[412,470,'R'],[410,404,'G'],[385,402,'G'],[300,408,'G'],[230,425,'G'],[150,450,'G'],[75,455,'P'],[60,395,'P'],[40,300,'P'],[22,200,'P'],[27,130,'R']].map(a=>({...P(a),t:a[2]}));
@@ -170,7 +170,7 @@ const key={},codes={ArrowUp:'A',KeyZ:'A',ArrowDown:'B',ArrowLeft:'L',ArrowRight:
 addEventListener('keydown',e=>{audio();if(codes[e.code]){key[codes[e.code]]=1;e.preventDefault();}
  if(state=='title'&&(e.code=='ArrowLeft'||e.code=='ArrowRight'))setCourse(e.code=='ArrowLeft'?1:2);
  if(e.code=='Enter'){if(state=='title')start();else if(state=='goal')retry();}
- if(e.code=='Escape')reset();if(e.code=='KeyM')mute=!mute;});
+ if(e.code=='Escape')reset();if(e.code=='KeyM')mute=!mute;if(e.code=='KeyG'&&!e.repeat&&state=='title')toggleGhost();});
 addEventListener('keyup',e=>{if(codes[e.code])key[codes[e.code]]=0;});
 addEventListener('blur',()=>{for(const k in key)key[k]=0;});
 document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();audio();key[k]=1;if(state=='title'){if(k=='L'||k=='R')setCourse(k=='L'?1:2);else start();}else if(state=='goal'&&k=='A')retry();};
@@ -317,13 +317,14 @@ const COURSE_BOX=[[W/2-118,92],[W/2+4,92]],BOX_W=114,BOX_H=32;
 function pickCourse(e){
  if(state!='title')return false;
  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
+ {const[bx,by,w,h]=GHOST_BOX;if(x>=bx&&x<bx+w&&y>=by-1&&y<by+h+4){audio();toggleGhost();return true;}}
  const i=COURSE_BOX.findIndex(([bx,by])=>x>=bx&&x<bx+BOX_W&&y>=by-4&&y<by+BOX_H+4);
  if(i<0||i+1==course)return false;
  audio();setCourse(i+1);return true;
 }
-// ---- カツオのタタキ: 拾うと3秒間スピードアップ(最大280km/h)。8秒後にまた現れる ----
+// ---- カツオのタタキ: 拾うと3秒間スピードアップ(最大280km/h)。次の周にまた現れる ----
 const TATAKI_TIME=3,TATAKI_MAX=280;
-const tataki=[.09,.2,.31,.43,.55,.66,.78,.9].map((f,n)=>{const i=Math.round(N*f),p=side(i,wid[i]*[.45,-.45,.3,-.55][n%4]);return{x:p.x,y:p.y,off:0};});
+const tataki=[(()=>{const i=Math.round(N*.55),p=side(i,wid[i]*.45);return{x:p.x,y:p.y,off:0};})()]; // 1周につき1か所(拾うと次の周まで出ない)
 function drawTataki(x,y,u,t){
  const E=(c,a,b,rx,ry)=>{g.fillStyle=c;g.beginPath();g.ellipse(x+a*u,y+b*u,rx*u,ry*u,0,0,7);g.fill();};
  E('#222222',0,0,13,2.5);
@@ -336,8 +337,38 @@ function drawTataki(x,y,u,t){
 }
 function takeTataki(k){
  for(const q of tataki){if(q.off>0||(q.x-k.x)**2+(q.y-k.y)**2>16*16)continue;
-  q.off=8;k.tataki=TATAKI_TIME;msg='カツオのタタキ！';msgT=1.2;beep(784,.1);setTimeout(()=>beep(1175,.25),90);}
+  q.off=1;k.tataki=TATAKI_TIME;msg='カツオのタタキ！';msgT=1.2;beep(784,.1);setTimeout(()=>beep(1175,.25),90);}
 }
+// ---- ゴースト: コースごとに、いちばん速いタイムの走行データだけを残す ----
+const REC_HZ=15,ghostKey=n=>'kochiGP.ghost.v1.course'+n;
+const bests={}; // コース番号 → {time, d:[x,y,向き*100,ずれ*100, ...]}
+for(const n of[1,2])try{const v=JSON.parse(localStorage.getItem(ghostKey(n)));if(v&&v.time>0&&Array.isArray(v.d))bests[n]=v;}catch(e){}
+let rec=[],recSaved=false,ghostRun=null,newBest=false,ghostOn=true;
+try{ghostOn=localStorage.getItem('kochiGP.ghostOn')!='0';}catch(e){}
+function toggleGhost(){ghostOn=!ghostOn;try{localStorage.setItem('kochiGP.ghostOn',ghostOn?'1':'0');}catch(e){}beep(ghostOn?880:440,.08);}
+const sample=()=>[Math.round(me.x),Math.round(me.y),Math.round(me.a*100),Math.round((me.slip||0)*100)];
+function record(){
+ if(recSaved)return;
+ while(rec.length/4<=time*REC_HZ)rec.push(...sample());
+ if(!me.fin)return;
+ recSaved=true;const old=bests[course];
+ if(old&&old.time<=me.fin)return; // 最高成績でないデータは捨てる
+ newBest=true;bests[course]={time:me.fin,d:rec};
+ try{localStorage.setItem(ghostKey(course),JSON.stringify(bests[course]));}catch(e){}
+}
+function ghostAt(t){ // 時刻tのゴーストの位置(間は補間)
+ if(!ghostOn||!ghostRun||state=='title'||t>ghostRun.time)return null;
+ const d=ghostRun.d,n=d.length/4,f=Math.min(n-1,t*REC_HZ),i=Math.floor(f),j=Math.min(n-1,i+1),u=f-i,v=k=>d[i*4+k]+(d[j*4+k]-d[i*4+k])*u;
+ return{x:v(0),y:v(1),a:v(2)/100,slip:v(3)/100};
+}
+// 車を別の画面に描いてから半透明で重ねる(部品どうしが透けないように)
+const ghostCv=document.createElement('canvas');ghostCv.width=GW;ghostCv.height=H;
+function drawGhost(x,y,s,turn){
+ const main=g,c=ghostCv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,GW,H);c.setTransform(XS,0,0,1,0,0);
+ g=c;drawTruck(x,y,s,turn,THEMES[7],0,0);g=main;
+ g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=.5;g.drawImage(ghostCv,0,0);g.restore();
+}
+const GHOST_BOX=[W/2-90,164,180,17];
 // レース
 const COL=['#c0281e','#2356c0','#e0a010','#8a8f98','#e06a10','#8a2a9a','#d8508a','#eee'];
 let karts,me,state,time,count,msg,msgT;
@@ -348,11 +379,11 @@ function reset(){for(const q of tataki)q.off=0;skidMap.fill(0);skidAll=true;skid
   karts.push({x:p.x-Math.sin(a)*sd,y:p.y+Math.cos(a)*sd,a,v:0,idx,total:idx-N,col:COL[i===7?0:i+1],player:i===7,skill:202-i*5,lane:(i%2?1:-1)*(6+i),boost:0,tataki:0,items:3,drift:0,charge:0,steer:0,fin:0,vx:0,vy:0,hop:0,dist:0});}
  me=karts[7];}
 document.getElementById('snd').onclick=e=>{audio();mute=!mute;e.currentTarget.blur();};
-function start(){bgmStep=0;state='count';count=3.99;beep(440);}
+function start(){bgmStep=0;rec=[];recSaved=newBest=false;ghostRun=bests[course]||null;state='count';count=3.99;beep(440);}
 function progress(k){let best=1e9,bi=k.idx;for(let o=-12;o<=18;o++){const i=(k.idx+o+N)%N,d=(path[i].x-k.x)**2+(path[i].y-k.y)**2;if(d<best){best=d;bi=i;}}
  let dlt=bi-k.idx;if(dlt>N/2)dlt-=N;if(dlt<-N/2)dlt+=N;const before=Math.floor(k.total/N);k.total+=dlt;k.idx=bi;k.dist=Math.sqrt(best);
  const lap=Math.floor(k.total/N);if(!k.fin&&lap>=LAPS){k.fin=time;if(k.player){state='goal';k.win=karts.every(o=>o===k||!o.fin);if(k.win){k.vWin=k.v;k.drift=k.slip=0;}beep(880,.6);}}
- else if(k.player&&lap>before&&lap>0&&lap>(k.maxLap||0)){k.maxLap=lap;msg=lap==LAPS-1?'ファイナルラップ！':'ラップ '+(lap+1);msgT=2;beep(660,.3);}}
+ else if(k.player&&lap>before&&lap>0&&lap>(k.maxLap||0)){k.maxLap=lap;for(const q of tataki)q.off=0;msg=lap==LAPS-1?'ファイナルラップ！':'ラップ '+(lap+1);msgT=2;beep(660,.3);}}
 function respawn(k){const p=path[k.idx];k.x=p.x;k.y=p.y;k.a=dirAt(k.idx);k.v=0;k.vx=k.vy=0;k.drift=k.charge=k.slip=k.wheel=k.tataki=0;if(k.player){msg='コースに復帰';msgT=1.2;beep(150,.4);}}
 const angd=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // ---- 横Gとタイヤ摩擦の早見表(スーパーファミコン風のルックアップテーブル) ----
@@ -409,7 +440,7 @@ function step(dt){
  if(state!='race')msgT-=dt;
  if(state=='title')return;
  if(state=='count'){const n=Math.floor(count);count-=dt;if(Math.floor(count)!==n)beep(count<1?880:440,count<1?.5:.15);if(count<1){state='race';msg='GO!';msgT=1;}return;}
- time+=dt;msgT-=dt;for(const q of tataki)q.off-=dt;karts.forEach(k=>update(k,dt));
+ time+=dt;msgT-=dt;karts.forEach(k=>update(k,dt));record();
  if(me.drift&&me.v>50)skid(me);
  for(const k of karts){const turn=k.drift||k.steer,target=(k.v>=100&&Math.abs(turn)>.25)?-Math.sign(turn)*(k.drift?1:.75)*Math.min(1,k.v/158):0;
   const lift=(k.v>=150&&Math.abs(turn)>.25)?-Math.sign(turn):0;
@@ -678,7 +709,9 @@ function render(){
   r('#d8d4cc',-60,0,120,40);r('#3a2f2a',-30,0,60,28);r('#2f7ea8',-60,28,120,8);for(const x of[-58,-38,36,56])r('#eee',x,0,3,66);r('#9aa3aa',-66,66,132,5);for(let x=-60;x<60;x+=12)r('#777f86',x,62,2,4);
   r('#c8352a',-18,52,36,10);r('#1f5a46',-36,36,72,18);label('ひろめ市場',o[0],o[1]-45*u,13*u,'#ffd9a0',24);
   r('#c89a50',22,0,18,4);r('#fff',25,4,12,12);r('#fff',24,15,14,11);r('#fff',24,26,3,4);r('#fff',35,26,3,4);r('#fff',20,14,4,12);r('#d33',25,14,12,2);r('#222',28,21,2,2);r('#222',33,21,2,2);}});
-  tataki.forEach(q=>{if(q.off<=0)add(q,o=>drawTataki(o.sx,o.sy,o.s*.6,performance.now()/1000));});
+  const gh=ghostAt(time);
+ if(gh&&!me.win&&(gh.x-cx)*fx+(gh.y-cy)*fy>=CB-2)add(gh,o=>drawGhost(o.sx,o.sy,o.s*.45,Math.max(-3,Math.min(3,angd(gh.a-ca)*4))));
+ tataki.forEach(q=>{if(q.off<=0)add(q,o=>drawTataki(o.sx,o.sy,o.s*.6,performance.now()/1000));});
  const vis=list.sort((a,b)=>b.z-a.z).filter(o=>o.z>=CB-8);
  vis.forEach(o=>o.fn(o));
  const my=HOR+CH*F/camD,hop=Math.sin(me.hop/.2*Math.PI)*7,shake=state=='race'&&me.v>30&&me.dist>wid[me.idx]?Math.random()*3:0,ms=F/camD*.5;
@@ -699,16 +732,20 @@ function hud(){
  text('ダッシュ '+'▲'.repeat(me.items),L,T+42,11,'#fd4');
  text(rank()+'位',8,H-8,26,'#ff4');text(Math.round(Math.max(0,me.v))+'km/h',64,H-8,11);
  const S=85,SH=S*TH/TW,mx=W-S-4;g.drawImage(miniCv,mx,4,S,SH);for(const k of karts){const s=k===me?4:2;rect(k===me?'#ff0':karts[CSET[karts.indexOf(k)]].col,mx+k.x/TW*S-s/2,4+k.y/TH*SH-s/2,s,s);}
+ const gm=ghostAt(time);if(gm)rect('#44ddff',mx+gm.x/TW*S-1.5,4+gm.y/TH*SH-1.5,3,3);
  if(state=='race'){const diff=angd(dirAt(me.idx)-me.a);if(Math.abs(diff)>2.2&&me.v>20)text('逆走！',W/2,60,20,'#f55','center');}
  if(msgT>0&&state=='race')text(msg,W/2,90,18,'#fff','center');
  if(state=='count')text(Math.floor(count),W/2,100,48,'#ff4','center');
  if(PHONE&&tiltRaw==null&&(state=='count'||state=='race'))text('傾きセンサーが使えません',W/2,60,12,'#f88','center');
  if(paused){rect('rgba(0,0,0,.5)',W/2-80,72,160,48);text('一時停止',W/2,104,22,'#ff4','center');}
- if(state=='title'){rect('rgba(0,0,0,.6)',W/2-130,56,260,112);text('高知まちなかGP',W/2,82,22,'#ff4','center');
+ if(state=='title'){rect('rgba(0,0,0,.6)',W/2-130,56,260,130);text('高知まちなかGP',W/2,82,22,'#ff4','center');
   COURSE_BOX.forEach(([x,y],i)=>{const on=course==i+1;rect(on?'#ffd83a':'#8a8f98',x,y,BOX_W,BOX_H);rect(on?'#a8262a':'#222222',x+2,y+2,BOX_W-4,BOX_H-4);
    text('コース'+(i+1),x+BOX_W/2,y+15,13,on?'#ff4':'#fff','center');text(i?'逆まわり':'これまでの向き',x+BOX_W/2,y+27,9,'#fff','center');});
   text(PHONE?'タップでスタート':'Enter / タップでスタート',W/2,142,12,'#fff','center');
-  text(PHONE?'傾けて曲がる ・ 画面タップでダッシュ':'←→ でコースを選ぶ',W/2,158,9,'#8df','center');}
+  text(PHONE?'傾けて曲がる ・ 画面タップでダッシュ':'←→ でコースを選ぶ ・ G ゴースト',W/2,158,9,'#8df','center');
+  {const[x,y,w,h]=GHOST_BOX,b=bests[course];rect('#8a8f98',x,y,w,h);rect('#222222',x+1,y+1,w-2,h-2);
+   text('ゴースト '+(ghostOn?'表示':'非表示')+' ・ '+(b?'ベスト '+fmt(b.time):'記録なし'),W/2,y+12,9,ghostOn?'#fff':'#8a8f98','center');}}
+ if(state=='goal'&&newBest)text('ベストタイム更新！',W/2,me.win?94:166,12,'#4df','center');
  if(state=='goal'&&me.win){text('優勝！',W/2,62,24,'#ff4','center');text('タイム '+fmt(me.fin),W/2,78,12,'#fff','center');if(time-me.fin>5)text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W-6,H-6,9,'#fff','right');}
  if(state=='goal'&&!me.win){rect('rgba(0,0,0,.6)',W/2-110,60,220,90);text('ゴール！ '+rank()+'位',W/2,90,22,'#ff4','center');text('タイム '+fmt(me.fin),W/2,114,14,'#fff','center');text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W/2,138,11,'#fff','center');}}
 let last=0,accum=0,due=0;
