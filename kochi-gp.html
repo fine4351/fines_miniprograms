@@ -231,78 +231,63 @@ addEventListener('keydown',e=>{if(e.code=='KeyP'&&!e.repeat)setPause(!paused);})
 let ac,osc,vol,mute=false;
 function audio(){if(ac){ac.resume();return;}try{ac=new AudioContext();osc=ac.createOscillator();osc.type='square';vol=ac.createGain();vol.gain.value=0;const lp=ac.createBiquadFilter();lp.frequency.value=700;osc.connect(lp).connect(vol).connect(ac.destination);osc.start();bgmSetup();}catch(e){}}
 function beep(f,d=.15){if(!ac||mute)return;const o=ac.createOscillator(),v=ac.createGain();o.type='square';o.frequency.value=f;v.gain.value=.08;v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+d);}
-// ===== BGM: レース中継風の疾走フュージョン(オリジナル曲)。音符を直接書いてWeb Audioで鳴らす =====
-// 16分音符が1ステップ。メロディは小節ごとに [始まるステップ, 音の高さ(MIDI番号), 長さ]
-const MEL=[
- [],[],[],[], // 前奏(刻みとリズムだけ)
- // A
- [[0,74,6],[6,76,2],[8,77,4],[12,81,4]], [[0,79,10],[10,77,2],[12,76,4]],
- [[0,77,6],[6,76,2],[8,74,4],[12,70,4]], [[0,72,12],[14,76,2]],
- [[0,74,6],[6,76,2],[8,77,4],[12,82,4]], [[0,81,10],[10,79,2],[12,76,4]],
- [[0,77,3],[3,79,3],[6,81,6],[12,84,4]], [[0,81,14]],
- // B(サビ)
- [[0,86,6],[6,84,2],[8,82,4],[12,81,4]], [[0,84,6],[6,82,2],[8,79,8]],
- [[0,81,6],[6,84,2],[8,88,6],[14,86,2]], [[0,86,12],[12,81,4]],
- [[0,82,4],[4,86,4],[8,89,6],[14,88,2]], [[0,88,6],[6,86,2],[8,84,4],[12,79,4]],
- [[0,81,3],[3,82,3],[6,84,4],[10,86,6]], [[0,85,8],[8,81,2],[10,83,2],[12,85,4]]];
-// 小節ごとのコード: [ベースの根音, 和音の3音]
-const CHORD=[[38,[62,65,69]],[34,[62,65,70]],[36,[64,67,72]],[33,[64,69,73]],
- [38,[62,65,69]],[36,[64,67,72]],[34,[62,65,70]],[36,[64,67,72]],
- [34,[62,65,70]],[36,[64,67,72]],[38,[65,69,74]],[38,[62,65,69]],
- [34,[62,65,70]],[36,[64,67,72]],[33,[64,69,72]],[38,[62,65,69]],
- [34,[65,70,74]],[36,[64,67,72]],[31,[62,67,70]],[33,[64,69,73]]];
-let bgmGain,echoIn,noiseBuf,bgmStep=0,bgmNext=0;
+// ===== BGM: 音符を直接書いて、Web Audioで鳴らす =====
+// レース中: よさこいロック(オリジナル曲) / 優勝: 「見よ、勇者は帰る」(ヘンデル作曲)
+// メロディは小節ごとに [始まる16分音符の位置, 音の高さ(MIDI番号), 長さ]
+const MEL=[[[0,69,3],[3,72,3],[6,74,2],[8,76,6],[14,74,2]],[[0,72,3],[3,74,3],[6,72,2],[8,69,8]],[[0,69,3],[3,72,3],[6,74,2],[8,76,4],[12,79,4]],[[0,81,10],[12,79,2],[14,76,2]],
+ [[0,81,3],[3,81,3],[6,79,2],[8,76,4],[12,79,4]],[[0,76,3],[3,74,3],[6,72,2],[8,74,8]],[[0,76,2],[2,79,2],[4,81,4],[8,84,4],[12,81,2],[14,79,2]],[[0,81,8],[8,81,2],[10,84,2],[12,86,4]]];
+const ROOT=[45,45,45,45,41,43,38,45];
+// 優勝の曲(ト長調)。同じ形の2つの節で、1つ目は続く形、2つ目は終わる形
+const HERO_A=[[[0,74,8],[8,71,6],[14,72,2]],[[0,74,8],[8,67,8]],[[0,69,6],[6,71,2],[8,72,4],[12,71,4]],[[0,69,16]]];
+const HERO=[...HERO_A,HERO_A[0],HERO_A[1],[[0,69,6],[6,71,2],[8,72,4],[12,69,4]],[[0,67,16]]];
+const G3=[55,59,62],C3=[55,60,64],D3=[54,57,62];
+const HARM=[[G3,G3],[G3,G3],[D3,C3],[D3,D3],[G3,G3],[G3,G3],[D3,D3],[G3,G3]]; // 小節の前半と後半の和音
+let bgmGain,noiseBuf,bgmStep=0,bgmNext=0,bgmHero=false;
+const BGM_VOL=.32;
 const hz=n=>440*Math.pow(2,(n-69)/12);
 function bgmSetup(){
- const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.connect(ac.destination);
- bgmGain=ac.createGain();bgmGain.gain.value=.3;bgmGain.connect(comp);
- echoIn=ac.createGain();echoIn.gain.value=.45;const d=ac.createDelay(1),fb=ac.createGain(),lp=ac.createBiquadFilter();d.delayTime.value=.3;fb.gain.value=.32;lp.frequency.value=3000;
- echoIn.connect(d);d.connect(lp);lp.connect(fb).connect(d);lp.connect(bgmGain);
- noiseBuf=ac.createBuffer(1,ac.sampleRate*.3|0,ac.sampleRate);const a=noiseBuf.getChannelData(0);let r=1;for(let i=0;i<a.length;i++){r=r*16807%2147483647;a[i]=r/1073741823.5-1;}
+ bgmGain=ac.createGain();bgmGain.gain.value=BGM_VOL;bgmGain.connect(ac.destination);
+ noiseBuf=ac.createBuffer(1,ac.sampleRate*.5|0,ac.sampleRate);const a=noiseBuf.getChannelData(0);let r=1;for(let i=0;i<a.length;i++){r=r*16807%2147483647;a[i]=r/1073741823.5-1;}
 }
-// FM音源: ratio=変調する波の周波数比, depth=変調の深さ(音の硬さ)
-function fm(n,t,len,v,ratio,depth,decay,echo,vib){
- const f=hz(n),c=ac.createOscillator(),m=ac.createOscillator(),mg=ac.createGain(),g2=ac.createGain();
- c.frequency.value=f;m.frequency.value=f*ratio;mg.gain.setValueAtTime(f*depth,t);mg.gain.exponentialRampToValueAtTime(f*depth*.3+1,t+len);m.connect(mg).connect(c.frequency);
- g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(v,t+.006);g2.gain.exponentialRampToValueAtTime(v*decay,t+len*.85);g2.gain.linearRampToValueAtTime(0,t+len);
- c.connect(g2);g2.connect(bgmGain);if(echo)g2.connect(echoIn);
- if(vib&&len>.3){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=5.5;lg.gain.setValueAtTime(0,t+.15);lg.gain.linearRampToValueAtTime(f*.008,t+.35);l.connect(lg).connect(c.frequency);l.start(t);l.stop(t+len+.02);}
- c.start(t);m.start(t);c.stop(t+len+.02);m.stop(t+len+.02);
-}
-function noise(t,len,v,f,q,type='bandpass'){const s=ac.createBufferSource(),bp=ac.createBiquadFilter(),g2=ac.createGain();s.buffer=noiseBuf;bp.type=type;bp.frequency.value=f;bp.Q.value=q;
- g2.gain.setValueAtTime(v,t);g2.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(bp).connect(g2).connect(bgmGain);s.start(t);s.stop(t+len);}
-function drum(t,f0,f1,len,v){const o=ac.createOscillator(),g2=ac.createGain();o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+len);
- g2.gain.setValueAtTime(v,t);g2.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g2).connect(bgmGain);o.start(t);o.stop(t+len);}
-// 管楽器風シンセ(息を吹き込むように立ち上がり、下からすくい上げる)
-function lead(n,t,len,v){const f=hz(n),lp=ac.createBiquadFilter(),g2=ac.createGain(),l=ac.createOscillator(),lg=ac.createGain();
- lp.type='lowpass';lp.Q.value=3;lp.frequency.setValueAtTime(900,t);lp.frequency.linearRampToValueAtTime(4200,t+.07);
- g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(v,t+.025);g2.gain.setValueAtTime(v,t+len*.8);g2.gain.linearRampToValueAtTime(0,t+len);
- l.frequency.value=6;lg.gain.setValueAtTime(0,t+.18);lg.gain.linearRampToValueAtTime(f*.011,t+.4);l.connect(lg);
- for(const[type,det]of[['sawtooth',1],['square',1.005]]){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f*det*.955,t);o.frequency.exponentialRampToValueAtTime(f*det,t+.05);lg.connect(o.frequency);o.connect(lp);o.start(t);o.stop(t+len+.02);}
- lp.connect(g2);g2.connect(bgmGain);g2.connect(echoIn);l.start(t);l.stop(t+len+.02);}
+// 音量の形: 保つ音(env)と、打って消える音(decay)
+function env(t,len,v,att=.006){const g2=ac.createGain();g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(v,t+att);g2.gain.setValueAtTime(v,t+Math.max(att,len*.6));g2.gain.linearRampToValueAtTime(0,t+len);g2.connect(bgmGain);return g2;}
+function decay(t,len,v){const g2=ac.createGain();g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(v,t+.003);g2.gain.exponentialRampToValueAtTime(.001,t+len);g2.connect(bgmGain);return g2;}
+function tone(type,f,t,len,dst){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.connect(dst);o.start(t);o.stop(t+len+.02);return o;}
+function lpf(f,dst){const l=ac.createBiquadFilter();l.type='lowpass';l.frequency.value=f;l.Q.value=.7;l.connect(dst);return l;}
+function noise(t,len,v,f,q){const s=ac.createBufferSource(),b=ac.createBiquadFilter();s.buffer=noiseBuf;b.type='bandpass';b.frequency.value=f;b.Q.value=q;s.connect(b).connect(decay(t,len,v));s.start(t);s.stop(t+len);}
+// 楽器
+function naruko(t,v){for(const[d,f,k]of[[0,2700,1],[.016,2100,.8],[.031,3100,.5]])noise(t+d,.03,v*k,f,7);}
+function odaiko(t,v){tone('sine',120,t,.3,decay(t,.3,v)).frequency.exponentialRampToValueAtTime(55,t+.2);noise(t,.025,v*.35,500,1);}
+function shime(t,v){tone('triangle',330,t,.09,decay(t,.09,v)).frequency.exponentialRampToValueAtTime(240,t+.08);noise(t,.02,v*.5,1800,2);}
+function shami(n,t,len,v){const l=lpf(4000,decay(t,Math.max(.12,len),v));l.frequency.setValueAtTime(5000,t);l.frequency.exponentialRampToValueAtTime(900,t+.12);tone('sawtooth',hz(n),t,len,l);tone('square',hz(n)*2.002,t,len,l);noise(t,.012,v*.5,2400,1.5);}
+function brass(n,t,len,v){const l=lpf(2600,env(t,len,v,.015));tone('sawtooth',hz(n),t,len,l);tone('square',hz(n)*1.004,t,len,l);}
+function bass(n,t,len,v){const g2=env(t,len,v);tone('triangle',hz(n),t,len,g2);const h=ac.createGain();h.gain.value=.25;h.connect(lpf(700,g2));tone('sawtooth',hz(n),t,len,h);}
 function bgmNote(i,t,e,up){ // i: 16分音符の通し番号, e: その長さ(秒), up: 移調(半音)
- const bar=(i>>4)%MEL.length,k=i%16,[root,ch]=CHORD[bar];
- for(const[s,n,len]of MEL[bar])if(s==k)lead(n+up,t,e*len*.95,.085);
- // 刻み続けるシンセ
- const seq=[0,1,2,1,0,2,1,2][k%8];fm(ch[seq]+up+(k%8==4?12:0),t,e*.9,bar<4?.085:.035,2,1.4,.25,bar<4);
- // 8分で押すベース
- if(k%2==0)fm(root+up+(k==6||k==14?12:0),t,e*1.7,.32,1,2,.45);
- // 和音のアクセント
- if(k==0||k==6||k==12)for(const n of ch)fm(n+up,t,e*(k==12?3:2),.035,1,2.2,.3);
- // ドラム
- if(k==0||k==8||k==10||(bar>=12&&k%4==0))drum(t,150,45,.12,.55);
- if(k==4||k==12){noise(t,.17,.38,1900,.6);drum(t,230,150,.08,.2);}
- noise(t,k%4==2?.07:.025,k%2?.035:.08,9000,.7,'highpass');
- if((bar==0||bar==4||bar==12)&&k==0)noise(t,.29,.16,6000,.5,'highpass'); // シンバル
- if((bar%4==3)&&k>=10&&(bar>=11||k>=12))drum(t,330-(k-10)*35,100,.1,.3); // フィル
+ const bar=(i>>4)%16,k=i%16,r=ROOT[bar%8]+up;
+ for(const[s,n,len]of MEL[bar%8])if(s==k){brass(n+up+(bar>=8?12:0),t,e*len*.92,.075);if(bar>=8)shami(n+up,t,e*len,.07);}
+ if(k%2==0)bass(r-(r>43?12:0),t,e*1.7,.24);
+ if(k==0||k==6||k==12)for(const iv of[12,19,24])brass(r+iv,t,e*2.5,.025);
+ if(k%4==0)odaiko(t,.5);
+ if(k==4||k==12){shime(t,.22);naruko(t,.55);}
+ if(k%2==1)shime(t,.05);
+ if(bar%4==3&&k>=8&&k%2==0){shime(t,.2);naruko(t,.3+(k-8)*.03);}
 }
-// 少し先の音を予約していく(on: 鳴らすか, fast: ファイナルラップ)
-function bgmTick(on,fast){
+function heroNote(i,t,e){
+ const bar=(i>>4)%8,k=i%16,second=(i>>7)%2; // 2回目は1オクターブ上も重ねる
+ for(const[s,n,len]of HERO[bar])if(s==k){brass(n,t,e*len*.94,.11);if(second)brass(n+12,t,e*len*.94,.04);}
+ if(k%4==0){const ch=HARM[bar][k>>3];if(k%8==0){for(const n of ch)brass(n,t,e*7.5,.028);bass(ch===D3?38:ch===C3?36:43,t,e*7,.24);}
+  if(k==0)odaiko(t,.45);else if(k==8)odaiko(t,.28);}
+ if(bar%4==3&&k>=8&&k%2==0)shime(t,.07+(k-8)*.012);
+}
+// 少し先の音を予約していく(on: 鳴らすか, fast: ファイナルラップ, hero: 優勝)
+function bgmTick(on,fast,hero){
  if(!ac||!bgmGain)return;
- if(!on){bgmNext=0;return;}
- const e=60/(fast?160:148)/4,now=ac.currentTime;
+ if(!on){bgmNext=0;bgmHero=false;return;}
+ const now=ac.currentTime;
+ if(hero&&!bgmHero){bgmHero=true;bgmStep=0;bgmNext=now+.7;} // ゴールの合図の少し後から
+ const e=60/(bgmHero?108:fast?164:150)/4;
  if(bgmNext<now)bgmNext=now+.05;
- while(bgmNext<now+.25){bgmNote(bgmStep,bgmNext,e,fast?2:0);bgmStep++;bgmNext+=e;}
+ while(bgmNext<now+.25){bgmHero?heroNote(bgmStep,bgmNext,e):bgmNote(bgmStep,bgmNext,e,fast?2:0);bgmStep++;bgmNext+=e;}
 }
 // ---- コース: 1はこれまでの向き、2は逆まわり(スタート地点は同じ) ----
 let course=1;
@@ -764,8 +749,8 @@ function loop(t){requestAnimationFrame(loop);
  if(t<due-2)return;due+=FD;if(t>due)due=t+FD;
  accum+=Math.min(.1,(t-last)/1000||0);last=t;if(paused)accum=0;while(accum>=1/60){step(1/60);accum-=1/60;} render();showPause();countFps(t);
  if(vol){osc.frequency.value=45+Math.abs(me.v)*.7;vol.gain.value=(!mute&&!paused&&(state=='race'||state=='count'))?.015:0;}
- if(bgmGain)bgmGain.gain.value=mute||paused?0:.3;
- bgmTick(!paused&&!mute&&!document.hidden&&(state=='race'||state=='goal'),state=='race'&&me.total>=N*(LAPS-1));
+ if(bgmGain)bgmGain.gain.value=mute||paused?0:BGM_VOL;
+ bgmTick(!paused&&!mute&&!document.hidden&&(state=='race'||state=='goal'),state=='race'&&me.total>=N*(LAPS-1),state=='goal'&&me.win);
  const sb=document.getElementById('snd');if(!SHOWFPS){const t=mute?'♪ 音なし':'♪ 音あり';if(sb.textContent!==t)sb.textContent=t;}}
 // 右上の小地図
 const miniCv=document.createElement('canvas');miniCv.width=170;miniCv.height=Math.round(170*TH/TW);
