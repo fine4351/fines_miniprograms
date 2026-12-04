@@ -584,6 +584,12 @@ const yi=run('Y'),shops=[],arches=[];
 for(let n=3;n<yi.length-6;n+=5)for(const sd of[-1,1]){const i=yi[n],o=wid[i]+9;shops.push({a:side(i,o*sd),b:side(i+5,o*sd),c:side(i,(o+30)*sd),d:side(i+5,(o+30)*sd),n:n/5|0});}
 for(const f of[.08,.9]){const i=yi[yi.length*f|0],o=wid[i]+6;arches.push({l:side(i,-o),r:side(i,o),x:path[i].x,y:path[i].y});}
 const W3=(x,y)=>({x:(x*1.7+60)*K,y:(y*1.7+60)*K});
+// 川の両岸のヤシの木(橋や道路の上には生やさない)
+const riverPalms=[];
+for(let n=1;n<RIVER.length;n++){const a=W3(...RIVER[n-1]),b=W3(...RIVER[n]),L=Math.hypot(b.x-a.x,b.y-a.y),ux=(b.x-a.x)/L,uy=(b.y-a.y)/L;
+ for(let v=0;v<L;v+=48)for(const sd of[-1,1]){const x=a.x+ux*v-uy*sd*22*K,y=a.y+uy*v+ux*sd*22*K;
+  if(x<0||y<0||x>TW||y>TH||edgeDist(x,y)<EDGE*K+3||ROADS.some(r=>segDist(x/K,y/K,r[1])<ROAD_W[r[0]]/2+1))continue;
+  riverPalms.push({x,y});}}
 // 道路の両脇には建物を並べる(交差する道・川・駅・銅像の前などは空ける)
 {let r=7;const rand=()=>(r=r*16807%2147483647)/2147483647;
  const row=[],cell=new Map(),near=(x,y,w)=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of cell.get(((x/60|0)+i)+','+((y/60|0)+j))||[])if(Math.abs(q.x-x)<(q.w+w)*.9&&Math.abs(q.y-y)<(q.w+w)*.9)return true;return false;};
@@ -1283,6 +1289,7 @@ function render(){
  
  if(tram&&seen(tram.x,tram.y,900))list.push({z:depth(tram.x,tram.y),fn:()=>drawTram(pr,face,cx,cy)});
  palms.forEach(q=>add(q,o=>palmArt(o.sx,o.sy,o.s)));
+ riverPalms.forEach(q=>add(q,o=>palmArt(o.sx,o.sy,o.s*.8)));
  arches.forEach(q=>{if(!seen(q.x,q.y,750))return;list.push({z:depth(q.x,q.y),fn:()=>{const l=pr(q.l.x,q.l.y,0),r=pr(q.r.x,q.r.y,0),lt=pr(q.l.x,q.l.y,44),rt=pr(q.r.x,q.r.y,44),lb=pr(q.l.x,q.l.y,33),rb=pr(q.r.x,q.r.y,33);if(l[2]<12||r[2]<12)return;
   for(const[lo,hi]of[[l,lt],[r,rt]])rect('#bbb',lo[0]-F/lo[2],hi[1],Math.max(1,2*F/lo[2]),lo[1]-hi[1]);face([lt,rt,rb,lb],'#f3eee0');
   const span=Math.hypot(q.r.x-q.l.x,q.r.y-q.l.y);signText('さえんば',q.l,q.r,34,43,'#c8321e',Math.max(.04,.5-18/span));}});});
