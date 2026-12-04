@@ -250,8 +250,8 @@ const angd=a=>Math.atan2(Math.sin(a),Math.cos(a));
 //  DRAG: タイヤがこすれて1コマで失う速さ
 const GRIP=new Uint8Array(32*17),DRAG=new Uint16Array(32*17);
 for(let s=0;s<32;s++)for(let h=0;h<17;h++){const q=Math.min(1,(s*8+4)/210)*h/16; // 横Gの大きさ 0〜1
- GRIP[s*17+h]=Math.round(255*Math.sqrt(1-.8*q*q));
- DRAG[s*17+h]=Math.round(120*q*q/60*256);}
+ GRIP[s*17+h]=Math.round(255*Math.sqrt(1-.65*q*q));
+ DRAG[s*17+h]=Math.round(80*q*q/60*256);}
 function update(k,dt){
  let acc,brake,steer;const auto=!k.player||k.fin;
  if(auto){const t=(k.idx+9)%N,p=path[t],d=dirAt(t),off2=(path[t].t=='G'||path[(t+10)%N].t=='G')?Math.sign(k.lane)*(36+Math.abs(k.lane)):k.lane*.6,tx=p.x-Math.sin(d)*off2,ty=p.y+Math.cos(d)*off2;
