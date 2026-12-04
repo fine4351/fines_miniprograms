@@ -1136,7 +1136,7 @@ function render(){
  ['#3a7bd5','#4a8cdc','#5a9ce0','#6baae6','#7bbdee','#8cc5f0','#a5d6f7','#bde6ff'].forEach((c,i)=>rect(c,0,i*HOR/8,W,HOR/8+1));
  for(const[amp,col,sp,ph]of[[22,'#6c8fb0',140,0],[12,'#2f7d4a',230,2]]){g.fillStyle=col;g.beginPath();g.moveTo(0,HOR);for(let x=0;x<=W;x+=4){const a=ca+(x-W/2)/F,u=a*sp/40;g.lineTo(x,HOR-amp*(.55+.3*Math.sin(Math.round(u/6.283*17)*0+a*5+ph)+.15*Math.sin(a*13+ph)));}g.lineTo(W,HOR);g.fill();}
  if(course==2){const dx=CASTLE.x-cx,dy=CASTLE.y-cy,z=dx*fx+dy*fy,lx=-dx*fy+dy*fx;
-  if(z>60&&Math.abs(lx)*F/z<W/2+70)drawCastle(W/2+lx*F/z,HOR+Math.min(8,CH*F/z),Math.max(.68,Math.min((HOR+Math.min(8,CH*F/z))/101,F/z*6)));}
+  if(z>60&&Math.abs(lx)*F/z<W/2+70)drawCastle(W/2+lx*F/z,HOR+Math.min(8,CH*F/z),.5*Math.max(.68,Math.min((HOR+Math.min(8,CH*F/z))/101,F/z*6)));}
  const list=[];
  const add=(o,fn)=>{const dx=o.x-cx,dy=o.y-cy,z=dx*fx+dy*fy,lx=-dx*fy+dy*fx;if(z>5&&z<650)list.push({z,sx:W/2+lx*F/z,sy:HOR+CH*F/z,s:F/z,fn});};
  signs.forEach(q=>add(q,o=>{const fs=Math.min(14,Math.round(11*o.s));if(fs<5)return;g.font=`bold ${fs}px sans-serif`;g.textAlign='center';const w=g.measureText(q.t).width+4,y=o.sy-24*o.s;rect('#555',o.sx-1,y,2,24*o.s);rect('#175c9e',o.sx-w/2,y-fs-2,w,fs+4);g.fillStyle='#fff';g.fillText(q.t,o.sx,y-1);}));
