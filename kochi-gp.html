@@ -43,19 +43,19 @@ const H=224,HOR=78,F=170,CH=11,CB=16,TW=3400,TH=2600,K=2,W=320,GW=256,XS=GW/W; /
 const glc=document.getElementById('c'),cv=glc,ov=document.createElement('canvas');ov.width=GW;ov.height=H;let g=ov.getContext('2d'); // ov: 地面以外を描く
 // 地図(926x694)の座標 → ワールド座標
 const P=p=>({x:p[0]*1.7+60,y:p[1]*1.7+60});
-const ROUTE=[[35,101,'R'],[140,100,'R'],[300,104,'R'],[450,108,'R'],[600,113,'R'],[703,119,'P'],[692,170,'P'],[681,250,'P'],[676,330,'P'],[672,413,'P'],[720,418,'P'],[778,427,'Y'],[775,500,'Y'],[766,570,'Y'],[752,636,'R'],[700,630,'R'],[600,616,'R'],[500,600,'R'],[440,610,'R'],[403,598,'R'],[405,540,'R'],[412,470,'R'],[410,404,'G'],[385,402,'G'],[300,408,'G'],[230,425,'G'],[150,450,'G'],[75,455,'P'],[60,395,'P'],[40,300,'P'],[22,200,'P'],[27,130,'R']].map(a=>({...P(a),t:a[2]}));
+const ROUTE=[[21,102,'R'],[87,98,'R'],[175,93,'R'],[268,95,'R'],[356,107,'R'],[450,110,'R'],[546,112,'R'],[623,118,'R'],[709,123,'P'],[701,180,'P'],[692,240,'P'],[689,301,'P'],[691,360,'P'],[692,419,'P'],[745,425,'P'],[801,431,'Y'],[801,494,'Y'],[803,545,'Y'],[797,588,'Y'],[786,630,'R'],[727,623,'R'],[681,617,'R'],[623,605,'R'],[565,596,'R'],[508,598,'R'],[450,596,'R'],[413,595,'R'],[416,571,'R'],[423,494,'R'],[434,396,'G'],[383,394,'G'],[314,394,'G'],[252,405,'G'],[206,415,'G'],[133,430,'G'],[83,446,'P'],[70,405,'P'],[62,378,'P'],[48,308,'P'],[33,247,'P'],[25,201,'P'],[23,143,'R']].map(a=>({...P(a),t:a[2]}));
 // 等間隔に分割してから角を丸める
 let raw=[];ROUTE.forEach((a,i)=>{const b=ROUTE[(i+1)%ROUTE.length],n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8);for(let j=0;j<n;j++)raw.push({x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n,t:a.t});});
-for(let r=0;r<3;r++)raw=raw.map((_,i)=>{let x=0,y=0;for(let o=-4;o<=4;o++){const p=raw[(i+o+raw.length)%raw.length];x+=p.x;y+=p.y;}return{x:x/9,y:y/9,t:raw[i].t};});
+for(let r=0;r<2;r++)raw=raw.map((_,i)=>{let x=0,y=0;for(let o=-3;o<=3;o++){const p=raw[(i+o+raw.length)%raw.length];x+=p.x;y+=p.y;}return{x:x/7,y:y/7,t:raw[i].t};});
 raw.reverse();
 const sx0=P([560,0]).x;let si=0,sb=1e9;raw.forEach((p,i)=>{const d=Math.hypot(p.x-sx0,p.y-P([0,112]).y);if(d<sb){sb=d;si=i;}});
 const path=raw.slice(si).concat(raw.slice(0,si)),LAPS=3;let N=path.length,HALF=34,RAIL=52;
 const RED=40,PURPLE=20,EDGE=5; // PURPLEはアーケードの幅にも使う
 // ---- 実寸の縮尺(地図から: 約2.1 = 1m) ----
-const WIDE=1.3,        // コースの幅だけ実寸の何倍にするか
+const WIDE=1.3,        // 菜園場の幅だけ実寸の何倍にするか(ほかは実寸)
  CAR=.34,              // 地方車の大きさ(幅 約2.5m)
  SPD=2.1/3.6;          // km/h → 1秒に進む距離(1にすると以前の速さ感)
-let wid=path.map(p=>({R:17,G:17,P:12.5,Y:6.5})[p.t]*WIDE); // コースの半分の幅(地図の道幅から)
+let wid=path.map(p=>({R:17,G:17,P:12.5,Y:6.5*WIDE})[p.t]); // コースの半分の幅(地図の道幅から)
 for(let r=0;r<2;r++)wid=wid.map((_,i)=>{let t=0;for(let o=-4;o<=4;o++)t+=wid[(i+o+N)%N];return t/9;});
 // コース端からの距離(負なら内側)
 const edgeDist=(x,y)=>{let b=1e9;for(let i=0;i<path.length;i++){const d=Math.hypot(path[i].x-x,path[i].y-y)-wid[i];if(d<b)b=d;}return b;};
@@ -502,7 +502,7 @@ const posts=[];for(let i=0;i<N;i+=4){const a=path[i],d=Math.atan2(path[(i+2)%N].
 // ---- 地図を描く ----
 let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 const mapCv=document.createElement('canvas');mapCv.width=TW;mapCv.height=TH;const m=mapCv.getContext('2d');m.scale(K,K);
-function line(pts,w,c,dash=[]){m.strokeStyle=c;m.lineWidth=w;m.setLineDash(dash);m.lineJoin='round';m.beginPath();pts.forEach((p,i)=>{const q=P(p);i?m.lineTo(q.x,q.y):m.moveTo(q.x,q.y)});m.stroke();m.setLineDash([]);}
+function line(pts,w,c,dash=[],join='round'){m.strokeStyle=c;m.lineWidth=w;m.setLineDash(dash);m.lineJoin=join;m.beginPath();pts.forEach((p,i)=>{const q=P(p);i?m.lineTo(q.x,q.y):m.moveTo(q.x,q.y)});m.stroke();m.setLineDash([]);}
 m.fillStyle='#8d8b86';m.fillRect(0,0,TW/K,TH/K);
 for(let i=0;i<9000;i++){m.fillStyle=['#a7a39b','#c4c0b6','#77746f','#9c7f70','#7e8a92','#b5ab98'][rnd()*6|0];m.fillRect(rnd()*TW/K,rnd()*TH/K,6+rnd()*16,6+rnd()*14);}
 line(RIVER,50,'#a9a699');line(RIVER,38,'#4bb4e0');line(RIVER,3,'#8fd6f2',[14,22]);
@@ -516,23 +516,28 @@ const HARI=[[410,495],...ARCADE.slice(5)];line(HARI,PURPLE*2/1.7,'#8f8278');line
 // コース本体(市街地コース: 歩道を先に描き、その上に脇道を通して分断しない)
 const band=(extra,color)=>{m.lineCap='round';m.strokeStyle=color;for(let i=0;i<N;i++){const a=path[i],b=path[(i+1)%N];m.lineWidth=(wid[i]+extra)*2;m.beginPath();m.moveTo(a.x,a.y);m.lineTo(b.x,b.y);m.stroke();}};
 band(EDGE,'#b9b6ae');
-// 道路: 細い道から順に、縁→舗装の順で重ねる(同じ太さどうしは交差点がつながる)
-m.lineCap='round';
-for(let w=0;w<3;w++){for(const r of ROADS)if(r[0]===w)line(r[1],ROAD_W[w]+ROAD_EDGE[w],'#c9c6bd');
- for(const r of ROADS)if(r[0]<=w)line(r[1],ROAD_W[r[0]],['#6c6c72','#5f5f66','#55555c'][r[0]]);}
-for(const r of ROADS)if(r[0]===2)line(r[1],1.8,'#f2c230');else if(r[0]===1)line(r[1],1.2,'#e8e8e8',[8,8]);
+// 道路: 細い道から順に、縁→舗装の順で重ねる。端と曲がり角は地図どおり角のまま(丸めない)
+{const ext=ROADS.map(r=>{const q=r[1].map(p=>p.slice()),n=q.length-1,push=(i,j)=>{const dx=q[i][0]-q[j][0],dy=q[i][1]-q[j][1],L=Math.hypot(dx,dy)||1;q[i]=[q[i][0]+dx/L*2.5,q[i][1]+dy/L*2.5];};push(0,1);push(n,n-1);return[r[0],q];});
+ m.lineCap='butt';
+ for(let w=0;w<3;w++){for(const r of ext)if(r[0]===w)line(r[1],ROAD_W[w]+ROAD_EDGE[w],'#c9c6bd',[],'miter');
+  for(const r of ext)if(r[0]<=w)line(r[1],ROAD_W[r[0]],['#6c6c72','#5f5f66','#55555c'][r[0]],[],'miter');}
+ for(const r of ext)if(r[0]===2)line(r[1],.9,'#f2c230',[],'miter');else if(r[0]===1)line(r[1],.7,'#e8e8e8',[8,8],'miter');}
 band(0,'#55555c');
 // 縁石(赤白): カーブの膨らむ側(外側)だけ
 {const dir=i=>{const a=path[(i+N-1)%N],b=path[(i+1)%N];return Math.atan2(b.y-a.y,b.x-a.x);},
  bend=i=>{const d=dir((i+4)%N)-dir((i+N-4)%N);return Math.atan2(Math.sin(d),Math.cos(d));},
  out=(i,sg)=>{const a=path[i%N],d=dir(i%N),o=-sg*(wid[i%N]+.8);return[a.x-Math.sin(d)*o,a.y+Math.cos(d)*o];};
  m.lineCap='butt';m.lineWidth=2;
- for(let i=0;i<N;i++){const t=bend(i);if(Math.abs(t)<.3)continue;const sg=Math.sign(t),a=out(i,sg),b=out(i+1,sg),c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ const mouth=q=>ROADS.some(r=>segDist(q[0],q[1],r[1])<ROAD_W[r[0]]/2-1);
+ for(let i=0;i<N;i++){const t=bend(i);if(Math.abs(t)<.3)continue;const sg=Math.sign(t),a=out(i,sg),b=out(i+1,sg),c=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(mouth(c))continue;
   for(const[p,q,col]of[[a,c,'#d33'],[c,b,'#fff']]){m.strokeStyle=col;m.beginPath();m.moveTo(...p);m.lineTo(...q);m.stroke();}}}
+// 車道外側線: コースの両脇の白線(外が路側帯)。走れる範囲の目印になるので交差点でも切らない
+{m.strokeStyle='#e8e8e8';m.lineWidth=.9;m.lineCap='butt';m.lineJoin='round';
+ for(const sd of[-1,1]){m.beginPath();for(let i=0;i<=N;i++){const a=path[i%N],b=path[(i+1)%N],z=path[(i+N-1)%N],d=Math.atan2(b.y-z.y,b.x-z.x),o=sd*(wid[i%N]-2.2);m[i?'lineTo':'moveTo'](a.x-Math.sin(d)*o,a.y+Math.cos(d)*o);}m.stroke();}}
 // 路面電車の線路
-const NS=[[447,52],[442,100],[438,200],[430,290],[420,360],[412,420],[406,500],[399,595],[394,640],[387,720]];
-const EW=[[-30,641],[75,611],[206,581],[300,572],[360,578],[399,595],[440,606],[500,600],[600,616],[700,630],[752,636],[960,647]];
-const C=P([399,595]);
+const NS=[[445,52],[443,124],[439,201],[435,278],[433,417],[423,494],[413,595],[408,648],[402,730]];
+const EW=[[-40,644],[6,630],[75,611],[133,596],[206,580],[268,574],[306,570],[364,573],[413,595],[450,596],[508,598],[565,596],[623,605],[681,617],[727,623],[786,630],[835,638],[912,646],[970,652]];
+const C=P([413,595]);
 const curves=[[[0,-62],[-62,1]],[[0,-62],[62,12]],[[-4,66],[-62,1]],[[-4,66],[62,12]]];
 const curve=(c,w,col)=>{m.strokeStyle=col;m.lineWidth=w;m.beginPath();m.moveTo(C.x+c[0][0],C.y+c[0][1]);m.quadraticCurveTo(C.x,C.y,C.x+c[1][0],C.y+c[1][1]);m.stroke();};
 // 交差点の敷石
@@ -543,7 +548,7 @@ for(const c of curves){curve(c,5,'#d4d4d4');curve(c,3,'#8f8f8c');}
 // 車線: 赤(と追手町筋)は4車線、紫(と菜園場)は2車線
 {const off=(i,o)=>{const a=path[i%N],b=path[(i+2)%N],d=Math.atan2(b.y-a.y,b.x-a.x);return[a.x-Math.sin(d)*o,a.y+Math.cos(d)*o];};
  const mark=(i,f,w,c)=>{m.strokeStyle=c;m.lineWidth=w;m.lineCap='butt';m.beginPath();m.moveTo(...off(i,f(i%N)));m.lineTo(...off(i+1,f((i+1)%N)));m.stroke();};
- for(let i=0;i<N;i++){const four=wid[i]>20,dash=i%5<2;
+ for(let i=0;i<N;i++){const four=wid[i]>15,dash=i%5<2;
   if(!four){if(dash)mark(i,()=>0,.7,'#e8e8e8');continue;}
   if(path[i].t!='G')mark(i,()=>0,.9,'#f2c230');
   if(dash)for(const sd of[-1,1])mark(i,k=>sd*wid[k]/2,.7,'#e8e8e8');}}
@@ -772,7 +777,7 @@ function takeTataki(k){
   q.off=1;k.tataki=TATAKI_TIME;msg='カツオのタタキ！';msgT=1.2;beep(784,.1);setTimeout(()=>beep(1175,.25),90);}
 }
 // ---- ゴースト: コースごとに、いちばん速いタイムの走行データだけを残す ----
-const REC_HZ=15,ghostKey=n=>'kochiGP.ta.g'+n+'.course'+n; // g = 実寸の縮尺にした版の記録
+const REC_HZ=15,ghostKey=n=>'kochiGP.ta.h'+n+'.course'+n; // h = コースを地図の道路に合わせた版の記録
 const bests={}; // コース番号 → {time, d:[x,y,向き*100,ずれ*100, ...]}
 for(const n of[1,2])try{const v=JSON.parse(localStorage.getItem(ghostKey(n)));if(v&&v.time>0&&Array.isArray(v.d))bests[n]=v;}catch(e){}
 let rec=[],recSaved=false,ghostRun=null,newBest=false,ghostOn=true;
@@ -886,7 +891,7 @@ function tyre(k,dt,acc,brake,steer,off){
 }
 function update(k,dt){
  let acc,brake,steer;const auto=!k.player||k.fin;
- if(auto){const t=(k.idx+9)%N,p=path[t],d=dirAt(t),off2=(path[t].t=='G'||path[(t+10)%N].t=='G')?Math.sign(k.lane)*(12+Math.abs(k.lane)):k.lane*.6,tx=p.x-Math.sin(d)*off2,ty=p.y+Math.cos(d)*off2;
+ if(auto){const t=(k.idx+9)%N,p=path[t],d=dirAt(t),off2=(path[t].t=='G'||path[(t+10)%N].t=='G')?Math.sign(k.lane)*(9+Math.abs(k.lane)):k.lane*.6,tx=p.x-Math.sin(d)*off2,ty=p.y+Math.cos(d)*off2;
   const diff=angd(Math.atan2(ty-k.y,tx-k.x)-k.a);steer=Math.max(-1,Math.min(1,diff*4));acc=1;brake=0;}
  else{acc=key.A;brake=key.B;steer=(key.R?1:0)-(key.L?1:0);
   if(PHONE){if(!steer)steer=tiltSteer();
