@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>高知まちなかGP</title>
 <style>
 html,body{margin:0;height:100%;background:#111;color:#eee;font-family:sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -11,6 +12,17 @@ canvas{image-rendering:pixelated;width:min(100vw,calc((100vh - 175px)*10/7));asp
 #pad{display:flex;justify-content:space-between;width:min(100vw,640px)}
 #pad div{display:flex;gap:8px;padding:6px}
 button{width:62px;height:56px;border-radius:12px;border:2px solid #888;background:#333;color:#fff;font-size:15px;touch-action:none}
+#touch{display:none}
+body.phone #help,body.phone #pad,body.phone #stat{display:none}
+body.phone{position:fixed;inset:0;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body.phone canvas{width:min(100vw,calc(100dvh*10/7))}
+@media (orientation:landscape){body.phone canvas{width:min(calc(100vw - 2*var(--b) - 24px),calc(100dvh*10/7))}}
+body.phone #touch{display:block}
+:root{--b:min(104px,28vmin)}
+#touch div{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));width:var(--b);height:var(--b);border-radius:50%;border:3px solid #ddd;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:calc(var(--b)*.18);color:#fff;touch-action:none}
+#brk{left:calc(10px + env(safe-area-inset-left));background:rgba(200,45,45,.8)}
+#acc{right:calc(10px + env(safe-area-inset-right));background:rgba(35,140,70,.8)}
+#touch div.on{filter:brightness(1.5)}
 </style></head><body><div id="wrap">
 <canvas id="c" width="320" height="224"></canvas>
 <div id="stat"></div>
@@ -18,6 +30,7 @@ button{width:62px;height:56px;border-radius:12px;border:2px solid #888;backgroun
 <div id="pad"><div><button data-k="L">◀</button><button data-k="R">▶</button><button id="col">表示<br>切替</button></div>
 <div><button data-k="I">ダッシュ</button><button data-k="D">ドリフト</button><button data-k="B">ブレーキ</button><button data-k="A">アクセル</button></div></div>
 </div>
+<div id="touch"><div id="brk">ブレーキ</div><div id="acc">アクセル</div></div>
 <script>
 const W=320,H=224,HOR=78,F=170,CH=28,CB=40,TW=3400,TH=2600,K=2;
 const cv=document.getElementById('c'),sg=cv.getContext('2d',{willReadFrequently:true}),off=document.createElement('canvas');off.width=W;off.height=H;let g=off.getContext('2d'),sfc=false;const og=g;g.imageSmoothingEnabled=false;
@@ -153,7 +166,38 @@ addEventListener('blur',()=>{for(const k in key)key[k]=0;});
 document.getElementById('col').onclick=e=>{toggleColor();e.currentTarget.blur();};
 document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();audio();key[k]=1;if(state=='title')start();else if(state=='goal'&&k=='A')retry();};
  b.onpointerup=b.onpointercancel=b.onpointerleave=()=>key[k]=0;});
-cv.onpointerdown=()=>{audio();if(state=='title')start();else if(state=='goal')retry();};
+const PHONE=matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0;
+cv.onpointerdown=()=>{if(PHONE){if(state=='race')tapDash=true;return;}audio();if(state=='title')start();else if(state=='goal')retry();};
+// ---- スマートフォン: 傾きで曲がる ----
+let tapDash=false,tiltRaw=null,tiltZero=0,asked=false;
+const DEAD=4,FULL=25; // 度: この角度までは直進 / この角度で最大
+function onTilt(e){if(e.beta==null||e.gamma==null)return;const D=Math.PI/180,b=e.beta*D,c=e.gamma*D;
+ const ux=-Math.cos(b)*Math.sin(c),uy=Math.sin(b),ang=((screen.orientation?screen.orientation.angle:window.orientation||0)+360)%360;
+ const x=ang==90?-uy:ang==270?uy:ang==180?-ux:ux; // 画面の右向きに直した「上」方向
+ tiltRaw=Math.asin(Math.max(-1,Math.min(1,-x)))/D;} // 右に傾けると正
+const calibrate=()=>{tiltZero=Math.max(-15,Math.min(15,tiltRaw||0));};
+function tiltSteer(){if(tiltRaw==null)return 0;const d=tiltRaw-tiltZero;return Math.sign(d)*Math.max(0,Math.min(1,(Math.abs(d)-DEAD)/(FULL-DEAD)));}
+async function sensor(){if(asked)return;asked=true;
+ try{const E=window.DeviceOrientationEvent;if(E&&E.requestPermission&&await E.requestPermission()!='granted'){asked=false;return;}}catch(e){asked=false;return;}
+ addEventListener('deviceorientation',onTilt);}
+if(PHONE){document.body.classList.add('phone');
+ // iPhoneの許可確認は「指を離した時(click)」でないと出せない
+ let busy=false;
+ const go=async()=>{audio();if(busy||!preload.done)return;if(state!='title'&&state!='goal')return;busy=true;await sensor();
+  setTimeout(()=>{busy=false;if(state=='title'){calibrate();start();}else if(state=='goal'){retry();}},tiltRaw==null?300:0);};
+ cv.addEventListener('click',go);
+ addEventListener('contextmenu',e=>e.preventDefault());
+ addEventListener('orientationchange',()=>{tiltZero=0;});
+ let brakeAt=0;
+ for(const[id,k]of[['acc','A'],['brk','B']]){const el=document.getElementById(id);let pid=null;
+  el.onpointerdown=e=>{e.preventDefault();audio();pid=e.pointerId;el.setPointerCapture(pid);key[k]=1;el.classList.add('on');if(k=='B')brakeAt=performance.now();};
+  const up=e=>{if(e.pointerId!==pid)return;pid=null;key[k]=0;el.classList.remove('on');
+   // 大きく傾けながらブレーキを短くタップ → ドリフト
+   if(k=='B'&&e.type=='pointerup'&&performance.now()-brakeAt<250&&Math.abs(tiltSteer())>.6&&state=='race'){key.D=1;driftDir=Math.sign(tiltSteer());}};
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=up;
+  if(k=='A')el.addEventListener('click',go);}
+}
+let driftDir=0;
 // 音
 let ac,osc,vol,mute=false;
 function audio(){if(ac){ac.resume();return;}try{ac=new AudioContext();osc=ac.createOscillator();osc.type='square';vol=ac.createGain();vol.gain.value=0;const lp=ac.createBiquadFilter();lp.frequency.value=700;osc.connect(lp).connect(vol).connect(ac.destination);osc.start();}catch(e){}}
@@ -178,13 +222,16 @@ function update(k,dt){
  let acc,brake,steer;const auto=!k.player||k.fin;
  if(auto){const t=(k.idx+9)%N,p=path[t],d=dirAt(t),off2=(path[t].t=='G'||path[(t+10)%N].t=='G')?Math.sign(k.lane)*(36+Math.abs(k.lane)):k.lane*.6,tx=p.x-Math.sin(d)*off2,ty=p.y+Math.cos(d)*off2;
   const diff=angd(Math.atan2(ty-k.y,tx-k.x)-k.a);steer=Math.max(-1,Math.min(1,diff*4));acc=1;brake=0;}
- else{acc=key.A;brake=key.B;steer=(key.R?1:0)-(key.L?1:0);}
+ else{acc=key.A;brake=key.B;steer=(key.R?1:0)-(key.L?1:0);
+  if(PHONE){if(!steer)steer=tiltSteer();
+   if(driftDir&&(steer*driftDir<.25||(!k.drift&&!k.dkey&&!key.D))){key.D=0;driftDir=0;}
+   if(tapDash){tapDash=false;if(k.items>0){k.items--;k.boost=1.1;beep(520,.4);}}}}
  k.steer=steer;
  const off=k.dist>wid[k.idx];
  if(!auto){
   if(key.I&&!k.used&&k.items>0){k.items--;k.boost=1.1;beep(520,.4);}k.used=key.I;
   if(key.D&&!k.dkey){k.hop=.2;}k.dkey=key.D;
-  if(key.D&&steer&&!k.drift&&k.v>70)k.drift=steer;
+  if(key.D&&steer&&!k.drift&&k.v>70)k.drift=Math.sign(steer);
   if(k.drift&&(!key.D||k.v<50)){if(k.charge>1){k.boost=Math.max(k.boost,.7);beep(700,.25);}k.drift=0;k.charge=0;}
   if(k.drift)k.charge+=dt;
  }
@@ -769,9 +816,10 @@ function hud(){
  if(state=='race'){const diff=angd(dirAt(me.idx)-me.a);if(Math.abs(diff)>2.2&&me.v>20)text('逆走！',W/2,60,20,'#f55','center');}
  if(msgT>0&&(state=='race'||msg=='通常の表示'||msg=='スーパーファミコン風'))text(msg,W/2,90,18,'#fff','center');
  if(state=='count')text(Math.floor(count),W/2,100,48,'#ff4','center');
- if(state=='title'){rect('rgba(0,0,0,.55)',40,70,240,70);text('高知まちなかGP',W/2,98,22,'#ff4','center');if(preload.done)text('Enter / タップでスタート',W/2,124,12,'#fff','center');else{text('準備中 '+Math.floor(preload.i/preload.total*100)+'%',W/2,120,12,'#fff','center');rect('#555',80,127,160,6);rect('#ff4',80,127,160*preload.i/preload.total,6);}}
- if(state=='goal'&&me.win){text('優勝！',W/2,62,24,'#ff4','center');text('タイム '+fmt(me.fin),W/2,78,12,'#fff','center');if(time-me.fin>5)text('Enter / タップでもう一度',W-6,H-6,9,'#fff','right');}
- if(state=='goal'&&!me.win){rect('rgba(0,0,0,.6)',50,60,220,90);text('ゴール！ '+rank()+'位',W/2,90,22,'#ff4','center');text('タイム '+fmt(me.fin),W/2,114,14,'#fff','center');text('Enter / タップでもう一度',W/2,138,11,'#fff','center');}}
+ if(PHONE&&tiltRaw==null&&(state=='count'||state=='race'))text('傾きセンサーが使えません',W/2,60,12,'#f88','center');
+ if(state=='title'){rect('rgba(0,0,0,.55)',40,70,240,70);text('高知まちなかGP',W/2,98,22,'#ff4','center');if(preload.done){if(PHONE){text('タップでスタート',W/2,118,12,'#fff','center');text('傾けて曲がる ・ 画面タップでダッシュ',W/2,134,9,'#8df','center');}else text('Enter / タップでスタート',W/2,124,12,'#fff','center');}else{text('準備中 '+Math.floor(preload.i/preload.total*100)+'%',W/2,120,12,'#fff','center');rect('#555',80,127,160,6);rect('#ff4',80,127,160*preload.i/preload.total,6);}}
+ if(state=='goal'&&me.win){text('優勝！',W/2,62,24,'#ff4','center');text('タイム '+fmt(me.fin),W/2,78,12,'#fff','center');if(time-me.fin>5)text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W-6,H-6,9,'#fff','right');}
+ if(state=='goal'&&!me.win){rect('rgba(0,0,0,.6)',50,60,220,90);text('ゴール！ '+rank()+'位',W/2,90,22,'#ff4','center');text('タイム '+fmt(me.fin),W/2,114,14,'#fff','center');text(PHONE?'タップでもう一度':'Enter / タップでもう一度',W/2,138,11,'#fff','center');}}
 let last=0,accum=0,due=0;
 const FD=1000/60;
 function loop(t){requestAnimationFrame(loop);
