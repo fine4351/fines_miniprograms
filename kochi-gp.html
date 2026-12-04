@@ -39,7 +39,7 @@ body.phone #snd{display:block}
 <button id="pause">❚❚<br>ポーズ</button>
 <div id="touch"><div id="brk">ブレーキ</div><div id="acc">アクセル</div></div>
 <script>
-const H=224,HOR=78,F=170,CH=28,CB=40,TW=3400,TH=2600,K=2,W=320,GW=256,XS=GW/W; // 描く座標は320x224、実際の画面は256x224
+const H=224,HOR=78,F=170,CH=11,CB=16,TW=3400,TH=2600,K=2,W=320,GW=256,XS=GW/W; // 描く座標は320x224、実際の画面は256x224
 const glc=document.getElementById('c'),cv=glc,ov=document.createElement('canvas');ov.width=GW;ov.height=H;let g=ov.getContext('2d'); // ov: 地面以外を描く
 // 地図(926x694)の座標 → ワールド座標
 const P=p=>({x:p[0]*1.7+60,y:p[1]*1.7+60});
@@ -50,8 +50,12 @@ for(let r=0;r<3;r++)raw=raw.map((_,i)=>{let x=0,y=0;for(let o=-4;o<=4;o++){const
 raw.reverse();
 const sx0=P([560,0]).x;let si=0,sb=1e9;raw.forEach((p,i)=>{const d=Math.hypot(p.x-sx0,p.y-P([0,112]).y);if(d<sb){sb=d;si=i;}});
 const path=raw.slice(si).concat(raw.slice(0,si)),LAPS=3;let N=path.length,HALF=34,RAIL=52;
-const RED=40,PURPLE=20,EDGE=11;
-let wid=path.map(p=>p.t=='R'||p.t=='G'?RED:PURPLE);
+const RED=40,PURPLE=20,EDGE=5; // PURPLEはアーケードの幅にも使う
+// ---- 実寸の縮尺(地図から: 約2.1 = 1m) ----
+const WIDE=1.3,        // コースの幅だけ実寸の何倍にするか
+ CAR=.34,              // 地方車の大きさ(幅 約2.5m)
+ SPD=2.1/3.6;          // km/h → 1秒に進む距離(1にすると以前の速さ感)
+let wid=path.map(p=>({R:17,G:17,P:12.5,Y:6.5})[p.t]*WIDE); // コースの半分の幅(地図の道幅から)
 for(let r=0;r<2;r++)wid=wid.map((_,i)=>{let t=0;for(let o=-4;o<=4;o++)t+=wid[(i+o+N)%N];return t/9;});
 // コース端からの距離(負なら内側)
 const edgeDist=(x,y)=>{let b=1e9;for(let i=0;i<path.length;i++){const d=Math.hypot(path[i].x-x,path[i].y-y)-wid[i];if(d<b)b=d;}return b;};
@@ -59,6 +63,279 @@ const segDist=(x,y,pts)=>{let best=1e9;for(let i=1;i<pts.length;i++){const a=P(p
 // 黒の道(コースではない)と川。地図の座標
 // 道路(高知駅周辺の地図から)。[太さ 0=細 1=中 2=太, 点の並び]
 const ROADS=[
+ [0,[[-40,48],[-38,30]]],
+ [0,[[-40,418],[-38,432],[-27,472]]],
+ [0,[[-39,348],[-16,341]]],
+ [0,[[-38,724],[-17,719]]],
+ [0,[[-38,556],[-38,562],[-34,576]]],
+ [0,[[-38,30],[-13,32],[-9,28]]],
+ [0,[[-38,30],[-38,24],[-12,25],[-9,28]]],
+ [0,[[-36,4],[-13,12]]],
+ [0,[[-32,214],[-20,218]]],
+ [0,[[-26,309],[-16,341]]],
+ [0,[[-25,604],[8,598]]],
+ [0,[[-25,604],[-28,592],[-24,592]]],
+ [0,[[-25,604],[-22,614]]],
+ [0,[[-24,480],[-15,512]]],
+ [0,[[-22,614],[10,606]]],
+ [0,[[-20,218],[-10,226],[10,234],[26,236]]],
+ [0,[[-18,190],[13,200],[25,200]]],
+ [0,[[-17,719],[11,712]]],
+ [0,[[-14,-38],[-12,-3]]],
+ [0,[[-8,550],[-4,554],[2,576]]],
+ [0,[[-6,548],[44,540]]],
+ [0,[[-2,320],[3,336]]],
+ [0,[[0,518],[23,513]]],
+ [0,[[2,683],[11,712]]],
+ [0,[[3,336],[44,328],[49,324]]],
+ [0,[[6,-40],[10,-36],[16,-36],[21,-30],[37,-33]]],
+ [0,[[8,471],[22,507],[23,513]]],
+ [0,[[11,-1],[22,-3],[38,-15],[58,-20]]],
+ [0,[[12,712],[31,708]]],
+ [0,[[12,712],[21,734]]],
+ [0,[[23,513],[36,512]]],
+ [0,[[36,512],[39,506],[89,492]]],
+ [0,[[36,512],[41,526]]],
+ [0,[[50,702],[64,698]]],
+ [0,[[52,538],[56,558],[63,572]]],
+ [0,[[57,59],[86,52],[102,51]]],
+ [0,[[60,0],[118,-11]]],
+ [0,[[60,0],[67,26]]],
+ [0,[[62,-35],[72,-35],[76,-33],[112,-36],[114,-34]]],
+ [0,[[64,698],[76,696]]],
+ [0,[[76,696],[88,734]]],
+ [0,[[76,696],[126,682]]],
+ [0,[[78,100],[86,140]]],
+ [0,[[86,262],[96,308]]],
+ [0,[[104,734],[120,733],[141,726]]],
+ [0,[[107,402],[114,436]]],
+ [0,[[114,-34],[131,-38]]],
+ [0,[[114,63],[116,57],[136,44]]],
+ [0,[[126,682],[137,679]]],
+ [0,[[126,682],[132,694],[133,706],[136,710],[136,718],[141,726]]],
+ [0,[[131,-38],[141,-40]]],
+ [0,[[133,480],[135,492],[138,497],[178,491],[188,487]]],
+ [0,[[136,-14],[146,20]]],
+ [0,[[140,266],[142,255]]],
+ [0,[[141,268],[146,302]]],
+ [0,[[146,640],[208,626]]],
+ [0,[[148,309],[152,330],[154,334]]],
+ [0,[[150,-38],[155,-18]]],
+ [0,[[154,334],[190,330]]],
+ [0,[[154,518],[188,512],[192,508]]],
+ [0,[[156,-18],[162,10]]],
+ [0,[[162,10],[182,0]]],
+ [0,[[172,-40],[175,-34],[176,-22]]],
+ [0,[[175,272],[178,306]]],
+ [0,[[176,-22],[182,-6],[182,0]]],
+ [0,[[179,358],[240,349]]],
+ [0,[[184,450],[194,448]]],
+ [0,[[184,192],[186,234]]],
+ [0,[[190,0],[218,-8]]],
+ [0,[[190,432],[194,448]]],
+ [0,[[194,448],[210,444]]],
+ [0,[[198,74],[243,47],[251,39]]],
+ [0,[[201,544],[228,540]]],
+ [0,[[202,602],[208,626]]],
+ [0,[[210,24],[218,-2]]],
+ [0,[[214,325],[236,322]]],
+ [0,[[214,464],[248,456]]],
+ [0,[[218,-8],[222,-16],[234,-24],[246,-26]]],
+ [0,[[218,-2],[252,-4]]],
+ [0,[[220,656],[239,652]]],
+ [0,[[228,540],[234,556]]],
+ [0,[[228,540],[238,538]]],
+ [0,[[232,278],[234,300]]],
+ [0,[[236,322],[238,332],[240,334]]],
+ [0,[[238,540],[240,554]]],
+ [0,[[240,518],[262,513],[257,498]]],
+ [0,[[240,374],[242,380],[246,382]]],
+ [0,[[240,608],[244,636]]],
+ [0,[[243,537],[256,536]]],
+ [0,[[244,636],[245,650]]],
+ [0,[[245,650],[248,670]]],
+ [0,[[246,-40],[249,-37],[251,-28]]],
+ [0,[[246,347],[310,336]]],
+ [0,[[246,382],[244,384],[246,406]]],
+ [0,[[246,-26],[251,-19],[252,-4]]],
+ [0,[[246,416],[252,454]]],
+ [0,[[247,277],[249,273],[268,274]]],
+ [0,[[248,456],[256,497]]],
+ [0,[[251,-28],[322,-28]]],
+ [0,[[252,-4],[322,-4]]],
+ [0,[[255,546],[257,540],[256,536]]],
+ [0,[[258,554],[278,555]]],
+ [0,[[259,594],[262,594],[265,599],[266,618],[270,628]]],
+ [0,[[264,452],[302,448]]],
+ [0,[[264,452],[268,494]]],
+ [0,[[269,494],[272,512]]],
+ [0,[[272,512],[286,510],[291,522]]],
+ [0,[[272,656],[326,664]]],
+ [0,[[276,676],[282,716]]],
+ [0,[[278,555],[281,551],[286,551]]],
+ [0,[[280,537],[286,551]]],
+ [0,[[282,716],[323,720]]],
+ [0,[[282,716],[284,732]]],
+ [0,[[287,551],[297,549]]],
+ [0,[[302,470],[326,472]]],
+ [0,[[312,544],[330,542]]],
+ [0,[[316,260],[366,260]]],
+ [0,[[320,402],[322,407],[320,444]]],
+ [0,[[322,-38],[322,-28]]],
+ [0,[[322,-4],[322,-28]]],
+ [0,[[322,-4],[322,24]]],
+ [0,[[322,-28],[351,-28]]],
+ [0,[[326,472],[348,476]]],
+ [0,[[326,472],[328,445]]],
+ [0,[[329,686],[376,694]]],
+ [0,[[337,532],[346,506]]],
+ [0,[[346,506],[346,492]]],
+ [0,[[346,506],[385,512]]],
+ [0,[[348,476],[353,446]]],
+ [0,[[351,-28],[352,-38],[358,-37],[358,-28]]],
+ [0,[[354,445],[358,422]]],
+ [0,[[358,-28],[400,-26]]],
+ [0,[[358,22],[374,19],[398,20]]],
+ [0,[[358,422],[366,420],[369,424]]],
+ [0,[[358,422],[360,402]]],
+ [0,[[374,287],[376,284],[383,284],[392,288]]],
+ [0,[[384,70],[390,68],[413,70]]],
+ [0,[[392,324],[394,291]]],
+ [0,[[398,20],[398,-20],[400,-26]]],
+ [0,[[404,-38],[404,-26]]],
+ [0,[[404,-26],[423,-21]]],
+ [0,[[410,18],[424,18],[424,-8]]],
+ [0,[[413,70],[414,105]]],
+ [0,[[413,70],[414,44]]],
+ [0,[[421,704],[457,708]]],
+ [0,[[423,-21],[436,-20]]],
+ [0,[[423,-21],[424,-8]]],
+ [0,[[424,-8],[434,-14],[436,-20]]],
+ [0,[[424,44],[447,46]]],
+ [0,[[424,44],[424,102]]],
+ [0,[[439,-9],[435,-8],[431,-4],[432,8],[440,12],[454,10]]],
+ [0,[[439,-9],[450,-8]]],
+ [0,[[444,-19],[442,-24],[446,-32]]],
+ [0,[[444,328],[480,330]]],
+ [0,[[447,-18],[450,-8]]],
+ [0,[[450,-8],[456,-2],[454,10]]],
+ [0,[[454,10],[461,14],[462,21],[476,16]]],
+ [0,[[456,730],[457,708]]],
+ [0,[[457,708],[459,688]]],
+ [0,[[457,708],[475,710]]],
+ [0,[[460,668],[460,650]]],
+ [0,[[468,552],[470,526]]],
+ [0,[[468,552],[482,555]]],
+ [0,[[473,-8],[484,-7]]],
+ [0,[[473,-8],[472,2],[476,16]]],
+ [0,[[474,732],[475,711]]],
+ [0,[[475,711],[534,720]]],
+ [0,[[479,653],[540,662]]],
+ [0,[[480,330],[510,333],[523,332]]],
+ [0,[[484,21],[484,-7]]],
+ [0,[[486,555],[511,559]]],
+ [0,[[490,165],[491,128]]],
+ [0,[[491,-6],[491,26]]],
+ [0,[[504,30],[518,34],[549,34]]],
+ [0,[[511,559],[524,562]]],
+ [0,[[514,130],[546,132]]],
+ [0,[[524,333],[544,334]]],
+ [0,[[532,259],[534,202]]],
+ [0,[[533,732],[534,720]]],
+ [0,[[534,202],[534,168]]],
+ [0,[[534,720],[560,724]]],
+ [0,[[540,662],[563,666]]],
+ [0,[[541,428],[558,428],[560,416]]],
+ [0,[[546,132],[549,168]]],
+ [0,[[546,346],[610,348]]],
+ [0,[[548,-34],[548,-14]]],
+ [0,[[548,-12],[572,-12]]],
+ [0,[[548,-12],[548,10]]],
+ [0,[[550,52],[552,106]]],
+ [0,[[560,724],[602,730]]],
+ [0,[[563,666],[582,669]]],
+ [0,[[568,626],[609,637]]],
+ [0,[[572,-30],[620,-32]]],
+ [0,[[576,15],[590,16]]],
+ [0,[[578,454],[575,466],[580,472],[578,482]]],
+ [0,[[590,16],[616,15]]],
+ [0,[[591,25],[644,22]]],
+ [0,[[591,25],[592,44]]],
+ [0,[[602,730],[652,734]]],
+ [0,[[609,637],[662,650],[670,654]]],
+ [0,[[610,348],[676,351]]],
+ [0,[[616,118],[618,61]]],
+ [0,[[620,-32],[703,-34],[705,-33],[704,-20]]],
+ [0,[[620,674],[661,682],[670,680]]],
+ [0,[[620,328],[677,331]]],
+ [0,[[689,722],[752,712],[765,714],[772,694]]],
+ [0,[[689,722],[690,732]]],
+ [0,[[701,634],[710,640],[748,654]]],
+ [0,[[704,-20],[722,-16]]],
+ [0,[[707,532],[710,476]]],
+ [0,[[710,420],[712,427],[710,473]]],
+ [0,[[732,69],[754,68],[760,64]]],
+ [0,[[740,390],[806,397]]],
+ [0,[[740,561],[767,580]]],
+ [0,[[748,654],[779,666]]],
+ [0,[[748,60],[752,39]]],
+ [0,[[752,39],[801,38],[804,42]]],
+ [0,[[752,39],[754,22]]],
+ [0,[[754,22],[758,4]]],
+ [0,[[754,22],[821,21]]],
+ [0,[[754,198],[759,228],[763,231]]],
+ [0,[[760,64],[764,66],[771,64]]],
+ [0,[[762,242],[763,231]]],
+ [0,[[767,580],[770,540]]],
+ [0,[[771,64],[788,62]]],
+ [0,[[772,694],[807,712]]],
+ [0,[[795,220],[806,237]]],
+ [0,[[806,396],[841,400]]],
+ [0,[[810,713],[818,717],[820,720]]],
+ [0,[[813,270],[814,237]]],
+ [0,[[814,82],[834,78]]],
+ [0,[[815,-19],[840,-20],[840,-24]]],
+ [0,[[816,734],[820,720]]],
+ [0,[[818,2],[887,-8],[897,-6]]],
+ [0,[[827,226],[828,235]]],
+ [0,[[828,660],[874,684]]],
+ [0,[[828,235],[856,232],[860,232],[862,235]]],
+ [0,[[830,626],[825,621],[825,592],[868,590]]],
+ [0,[[834,75],[874,70]]],
+ [0,[[840,36],[842,32],[857,24],[866,24]]],
+ [0,[[844,39],[862,30],[866,24]]],
+ [0,[[849,400],[886,404]]],
+ [0,[[866,574],[868,590]]],
+ [0,[[868,590],[884,590]]],
+ [0,[[868,-25],[893,-28]]],
+ [0,[[874,20],[879,18],[888,12],[894,1]]],
+ [0,[[880,271],[905,275]]],
+ [0,[[880,673],[956,680]]],
+ [0,[[883,94],[918,89]]],
+ [0,[[885,600],[930,603]]],
+ [0,[[886,405],[920,408]]],
+ [0,[[893,-28],[898,-10]]],
+ [0,[[898,-4],[906,-6],[918,-16]]],
+ [0,[[898,-10],[914,-26],[916,-26]]],
+ [0,[[903,732],[915,709]]],
+ [0,[[904,13],[928,10]]],
+ [0,[[904,13],[915,73]]],
+ [0,[[915,73],[918,89]]],
+ [0,[[915,709],[939,720]]],
+ [0,[[918,-16],[922,-28]]],
+ [0,[[918,-16],[926,-16],[959,-20]]],
+ [0,[[923,409],[944,410]]],
+ [0,[[928,10],[944,8]]],
+ [0,[[930,604],[956,606],[958,604],[958,591],[932,587]]],
+ [0,[[934,102],[957,98]]],
+ [0,[[934,112],[958,113]]],
+ [0,[[939,182],[960,178]]],
+ [0,[[939,720],[958,733]]],
+ [0,[[944,8],[959,8]]],
+ [0,[[948,706],[956,688]]],
+ [0,[[948,706],[958,708],[960,712]]],
+ [0,[[953,249],[958,280],[957,284]]],
+ [0,[[956,680],[956,670]]],
  [0,[[-40,-6],[18,-1],[87,-13],[206,-28]]],
  [0,[[18,24],[114,26],[229,24],[356,22]]],
  [0,[[18,36],[114,39],[229,35],[356,35],[429,47]]],
@@ -231,20 +508,27 @@ for(let i=0;i<9000;i++){m.fillStyle=['#a7a39b','#c4c0b6','#77746f','#9c7f70','#7
 line(RIVER,50,'#a9a699');line(RIVER,38,'#4bb4e0');line(RIVER,3,'#8fd6f2',[14,22]);
 const area=(x,y,w,h,c)=>{const q=P([x,y]);m.fillStyle=c;m.fillRect(q.x,q.y,w*1.7,h*1.7);};
 area(222,520,56,45,'#4f7d3a');area(590,440,60,55,'#c49a6c');area(372,38,122,44,'#b5654a');
-// 道路: 細い道から順に、縁→舗装の順で重ねる(同じ太さどうしは交差点がつながる)
-m.lineCap='round';
-for(let w=0;w<3;w++){for(const r of ROADS)if(r[0]===w)line(r[1],ROAD_W[w]+ROAD_EDGE[w],'#c9c6bd');
- for(const r of ROADS)if(r[0]<=w)line(r[1],ROAD_W[r[0]],['#6c6c72','#5f5f66','#55555c'][r[0]]);}
-for(const r of ROADS)if(r[0]===2)line(r[1],1.8,'#f2c230');else if(r[0]===1)line(r[1],1.2,'#e8e8e8',[8,8]);
-m.lineCap='butt';
 // JR土讃線
 {const JR=[[-30,25],[120,28],[300,30],[420,30],[560,50],[700,66],[780,55],[860,25],[900,-5]];line(JR,8,'#4a4440');line(JR,3,'#bbb',[5,5]);}
 line(ARCADE,PURPLE*2/1.7+5,'#a9a49c');line(ARCADE,PURPLE*2/1.7,'#d6d2ca');line(ARCADE,PURPLE*2/1.7,'#c4bfb6',[4,4]);line(ARCADE,2,'#a89f94');
 const HARI=[[410,495],...ARCADE.slice(5)];line(HARI,PURPLE*2/1.7,'#8f8278');line(HARI,PURPLE*2/1.7,'#80736a',[4,4]);
 
-// コース本体
-const band=(extra,color)=>{m.lineCap='round';for(let i=0;i<N;i++){const a=path[i],b=path[(i+1)%N],c=color(i);if(!c)continue;m.strokeStyle=c;m.lineWidth=(wid[i]+extra)*2;m.beginPath();m.moveTo(a.x,a.y);m.lineTo(b.x,b.y);m.stroke();}};
-band(EDGE,()=>'#b9b6ae');band(3,i=>i%4<2?'#d33':'#fff');band(0,()=>'#46464d');
+// コース本体(市街地コース: 歩道を先に描き、その上に脇道を通して分断しない)
+const band=(extra,color)=>{m.lineCap='round';m.strokeStyle=color;for(let i=0;i<N;i++){const a=path[i],b=path[(i+1)%N];m.lineWidth=(wid[i]+extra)*2;m.beginPath();m.moveTo(a.x,a.y);m.lineTo(b.x,b.y);m.stroke();}};
+band(EDGE,'#b9b6ae');
+// 道路: 細い道から順に、縁→舗装の順で重ねる(同じ太さどうしは交差点がつながる)
+m.lineCap='round';
+for(let w=0;w<3;w++){for(const r of ROADS)if(r[0]===w)line(r[1],ROAD_W[w]+ROAD_EDGE[w],'#c9c6bd');
+ for(const r of ROADS)if(r[0]<=w)line(r[1],ROAD_W[r[0]],['#6c6c72','#5f5f66','#55555c'][r[0]]);}
+for(const r of ROADS)if(r[0]===2)line(r[1],1.8,'#f2c230');else if(r[0]===1)line(r[1],1.2,'#e8e8e8',[8,8]);
+band(0,'#55555c');
+// 縁石(赤白): カーブの膨らむ側(外側)だけ
+{const dir=i=>{const a=path[(i+N-1)%N],b=path[(i+1)%N];return Math.atan2(b.y-a.y,b.x-a.x);},
+ bend=i=>{const d=dir((i+4)%N)-dir((i+N-4)%N);return Math.atan2(Math.sin(d),Math.cos(d));},
+ out=(i,sg)=>{const a=path[i%N],d=dir(i%N),o=-sg*(wid[i%N]+.8);return[a.x-Math.sin(d)*o,a.y+Math.cos(d)*o];};
+ m.lineCap='butt';m.lineWidth=2;
+ for(let i=0;i<N;i++){const t=bend(i);if(Math.abs(t)<.3)continue;const sg=Math.sign(t),a=out(i,sg),b=out(i+1,sg),c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  for(const[p,q,col]of[[a,c,'#d33'],[c,b,'#fff']]){m.strokeStyle=col;m.beginPath();m.moveTo(...p);m.lineTo(...q);m.stroke();}}}
 // 路面電車の線路
 const NS=[[447,52],[442,100],[438,200],[430,290],[420,360],[412,420],[406,500],[399,595],[394,640],[387,720]];
 const EW=[[-30,641],[75,611],[206,581],[300,572],[360,578],[399,595],[440,606],[500,600],[600,616],[700,630],[752,636],[960,647]];
@@ -254,27 +538,27 @@ const curve=(c,w,col)=>{m.strokeStyle=col;m.lineWidth=w;m.beginPath();m.moveTo(C
 // 交差点の敷石
 m.lineCap='butt';m.save();m.beginPath();m.rect(C.x-66,C.y-66,132,132);m.clip();line(NS,20,'#8f8f8c');line(EW,20,'#8f8f8c');m.restore();
 for(const c of curves)curve(c,9,'#8f8f8c');
-for(const o of[-6.5,-2.5,2.5,6.5]){line(NS.map(p=>[p[0]+o/1.7,p[1]]),1,'#d4d4d4');line(EW.map(p=>[p[0],p[1]+o/1.7]),1,'#d4d4d4');}
+for(const o of[-4,-1.6,1.6,4]){line(NS.map(p=>[p[0]+o/1.7,p[1]]),1,'#d4d4d4');line(EW.map(p=>[p[0],p[1]+o/1.7]),1,'#d4d4d4');}
 for(const c of curves){curve(c,5,'#d4d4d4');curve(c,3,'#8f8f8c');}
 // 車線: 赤(と追手町筋)は4車線、紫(と菜園場)は2車線
 {const off=(i,o)=>{const a=path[i%N],b=path[(i+2)%N],d=Math.atan2(b.y-a.y,b.x-a.x);return[a.x-Math.sin(d)*o,a.y+Math.cos(d)*o];};
  const mark=(i,f,w,c)=>{m.strokeStyle=c;m.lineWidth=w;m.lineCap='butt';m.beginPath();m.moveTo(...off(i,f(i%N)));m.lineTo(...off(i+1,f((i+1)%N)));m.stroke();};
- for(let i=0;i<N;i++){const four=wid[i]>30,dash=i%5<2;
-  if(!four){if(dash)mark(i,()=>0,1.6,'#e8e8e8');continue;}
-  if(path[i].t!='G')mark(i,()=>0,2,'#f2c230');
-  if(dash)for(const sd of[-1,1])mark(i,k=>sd*wid[k]/2,1.6,'#e8e8e8');}}
+ for(let i=0;i<N;i++){const four=wid[i]>20,dash=i%5<2;
+  if(!four){if(dash)mark(i,()=>0,.7,'#e8e8e8');continue;}
+  if(path[i].t!='G')mark(i,()=>0,.9,'#f2c230');
+  if(dash)for(const sd of[-1,1])mark(i,k=>sd*wid[k]/2,.7,'#e8e8e8');}}
 // (スタートの市松模様は、コースで位置が変わるのでGPU側で描く)
 // ---- 建物と看板 ----
 const blds=[];
-for(let gy=20;gy<TH/K;gy+=34)for(let gx=20;gx<TW/K;gx+=34){const x=gx+rnd()*14,y=gy+rnd()*14,d=edgeDist(x,y);if(d<EDGE+22||d>200||rnd()<.36)continue;
+for(let gy=20;gy<TH/K;gy+=34)for(let gx=20;gx<TW/K;gx+=34){const x=gx+rnd()*14,y=gy+rnd()*14,d=edgeDist(x,y);if(d<EDGE+22||d>200||rnd()<.15)continue;
  if(segDist(x,y,RIVER)<48||ROADS.some(r=>segDist(x,y,r[1])<ROAD_W[r[0]]*.85+ROAD_EDGE[r[0]]+3)||segDist(x,y,ARCADE)<34)continue;
  const mx=(x-60)/1.7,my=(y-60)/1.7;if((mx>205&&mx<295&&my>505&&my<580)||(mx>580&&mx<660&&my>430&&my<505))continue;
- if((mx>345&&mx<505&&my<92)||(mx>20&&mx<92&&my>486&&my<540))continue;
+ if((mx>345&&mx<505&&my<92)||(mx>230&&mx<470&&my<102)||(mx>20&&mx<92&&my>486&&my<540))continue;
  if(mx>412&&mx<462&&my>452&&my<490)continue;
  blds.push({x,y,w:10+rnd()*9,h:14+rnd()*38,c:['#d8d2c4','#b9c0c6','#c9a893','#e6e1d8','#9aa7ad','#bfae95'][rnd()*6|0]});}
 const signs=[['駅前町',440,150],['江の口川',590,232],['高知橋',520,305],['はりまや橋',370,548],['中央公園',250,550],['廿代町',105,330],['追手町筋',250,385],['菜園場商店街',800,520],['帯屋町筋',330,470],['桜井町',720,380],['菜園場町',715,590]].map(a=>({...P([a[1],a[2]]),t:a[0]}));
 // 看板はコースの外側へ寄せる
-signs.forEach(o=>{let b=1e9,n;for(const p of path){const d=Math.hypot(p.x-o.x,p.y-o.y);if(d<b){b=d;n=p;}}const want=Math.max(RAIL+16,Math.min(b,90));o.x=n.x+(o.x-n.x)/(b||1)*want;o.y=n.y+(o.y-n.y)/(b||1)*want;});
+signs.forEach(o=>{let b=1e9,n;for(const p of path){const d=Math.hypot(p.x-o.x,p.y-o.y);if(d<b){b=d;n=p;}}const want=Math.max(34,Math.min(b,55));o.x=n.x+(o.x-n.x)/(b||1)*want;o.y=n.y+(o.y-n.y)/(b||1)*want;});
 // ここでゲーム内の大きさをK倍にする
 {const fine=[];path.forEach((p,i)=>{const q=path[(i+1)%path.length];fine.push({x:p.x*K,y:p.y*K,t:p.t},{x:(p.x+q.x)/2*K,y:(p.y+q.y)/2*K,t:p.t});});path.length=0;path.push(...fine);N=path.length;
  const w2=[];for(const v of wid)w2.push(v*K,v*K);wid=w2;for(const o of signs){o.x*=K;o.y*=K;}for(const b of blds){b.x*=K;b.y*=K;b.w*=K;b.h*=K;}
@@ -283,8 +567,8 @@ const side=(i,off)=>{const a=path[(i+N)%N],b=path[(i+2)%N],d=Math.atan2(b.y-a.y,
 const run=t=>path.map((p,i)=>i).filter(i=>path[i].t==t);
 const gi=run('G'),palms=gi.slice(8,-8).filter((_,n)=>n%20==0).map(i=>({x:path[i].x,y:path[i].y}));
 const yi=run('Y'),shops=[],arches=[];
-for(let n=3;n<yi.length-6;n+=5)for(const sd of[-1,1]){const i=yi[n],o=wid[i]+14;shops.push({a:side(i,o*sd),b:side(i+5,o*sd),c:side(i,(o+30)*sd),d:side(i+5,(o+30)*sd),n:n/5|0});}
-for(const f of[.08,.9]){const i=yi[yi.length*f|0],o=wid[i]+10;arches.push({l:side(i,-o),r:side(i,o),x:path[i].x,y:path[i].y});}
+for(let n=3;n<yi.length-6;n+=5)for(const sd of[-1,1]){const i=yi[n],o=wid[i]+9;shops.push({a:side(i,o*sd),b:side(i+5,o*sd),c:side(i,(o+30)*sd),d:side(i+5,(o+30)*sd),n:n/5|0});}
+for(const f of[.08,.9]){const i=yi[yi.length*f|0],o=wid[i]+6;arches.push({l:side(i,-o),r:side(i,o),x:path[i].x,y:path[i].y});}
 // アーケード街の屋根(コース上は開ける)
 const roofs=[];for(let i=1;i<ARCADE.length;i++){const a=P(ARCADE[i-1]),b=P(ARCADE[i]),L=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(L/22),ux=-(b.y-a.y)/L*22,uy=(b.x-a.x)/L*22;
  for(let j=0;j<n;j++){const q=t=>({x:(a.x+(b.x-a.x)*t/n)*K,y:(a.y+(b.y-a.y)*t/n)*K}),p=q(j),r=q(j+1);if(edgeDist((p.x+r.x)/2,(p.y+r.y)/2)<EDGE*K+30)continue;
@@ -298,7 +582,7 @@ for(const q of roofs)q.hari=q.a.x>W3(405,0).x;
 // 菜園場商店街の店先で応援する踊り子(少人数)
 const crowd=[];
 for(let n=0;n<8;n++){const i=yi[Math.round(yi.length*(.14+n*.1))],sd=n%2?1:-1;
- for(let j=0;j<2;j++){const q=side(i+j*3,sd*(wid[i]+9));crowd.push({x:q.x,y:q.y,team:(n+(j>0))%4,ph:(n*7+j*3)%11});}}
+ for(let j=0;j<2;j++){const q=side(i+j,sd*(wid[i]+6));crowd.push({x:q.x,y:q.y,team:(n+(j>0))%4,ph:(n*7+j*3)%11});}}
 // 衣装: 法被・裾・帯
 const WEAR=[['#2c3a9e','#f6c9d2','#e0262e'],['#c81e28','#f4f4f0','#222222'],['#1f8a5a','#ffd83a','#c81e28'],['#7a2ca8','#c0f0f8','#e8b400']];
 function drawDancer(x,y,s,team,ph,at){
@@ -315,7 +599,7 @@ function drawDancer(x,y,s,team,ph,at){
 }
 // タイヤ跡: 地図とは別の小さな画像に書き、GPUで重ねる
 const SW=TW/2,SH2=TH/2,skidMap=new Uint8Array(SW*SH2);let skidDirty=null,skidAll=false;
-function skid(k){const c=Math.cos(k.a),n=Math.sin(k.a);for(const sd of[-5,5]){const px=(k.x-c*4-n*sd)/2|0,py=(k.y-n*4+c*sd)/2|0;
+function skid(k){const c=Math.cos(k.a),n=Math.sin(k.a);for(const sd of[-2,2]){const px=(k.x-c*1.5-n*sd)/2|0,py=(k.y-n*1.5+c*sd)/2|0;
  if(px<1||py<1||px>=SW-1||py>=SH2-1)continue;
  for(let j=0;j<2;j++)for(let i=0;i<2;i++)skidMap[(py+j)*SW+px+i]=255;
  const d=skidDirty||(skidDirty=[px,py,px+2,py+2]);d[0]=Math.min(d[0],px);d[1]=Math.min(d[1],py);d[2]=Math.max(d[2],px+2);d[3]=Math.max(d[3],py+2);}}
@@ -445,7 +729,7 @@ function bgmTick(on,fast,hero){
 }
 // ---- コース: 1はこれまでの向き / 2は逆まわり ----
 // コース2のスタート(兼ゴール)は銅像より手前(西)に下げる → ゴール後、前方に銅像が見える
-const PATH1=path.slice(),WID1=wid.slice(),START2_X=180; // 地図上の横位置
+const PATH1=path.slice(),WID1=wid.slice(),START2_X=235; // 地図上の横位置
 let course=1;
 function setCourse(n){
  if(n==course||state!='title')return;
@@ -484,11 +768,11 @@ function drawTataki(x,y,u,t){
  for(const[a,b]of[[-4,-8],[2,-4],[7,-8]])E('#fff3b0',a,up+b+2,1.4,1); // にんにく
 }
 function takeTataki(k){
- for(const q of tataki){if(q.off>0||(q.x-k.x)**2+(q.y-k.y)**2>16*16)continue;
+ for(const q of tataki){if(q.off>0||(q.x-k.x)**2+(q.y-k.y)**2>8*8)continue;
   q.off=1;k.tataki=TATAKI_TIME;msg='カツオのタタキ！';msgT=1.2;beep(784,.1);setTimeout(()=>beep(1175,.25),90);}
 }
 // ---- ゴースト: コースごとに、いちばん速いタイムの走行データだけを残す ----
-const REC_HZ=15,ghostKey=n=>'kochiGP.ta.f'+n+'.course'+n; // f = 摩擦円を入れた版の記録
+const REC_HZ=15,ghostKey=n=>'kochiGP.ta.g'+n+'.course'+n; // g = 実寸の縮尺にした版の記録
 const bests={}; // コース番号 → {time, d:[x,y,向き*100,ずれ*100, ...]}
 for(const n of[1,2])try{const v=JSON.parse(localStorage.getItem(ghostKey(n)));if(v&&v.time>0&&Array.isArray(v.d))bests[n]=v;}catch(e){}
 let rec=[],recSaved=false,ghostRun=null,newBest=false,ghostOn=true;
@@ -526,7 +810,7 @@ const MODE_BOX=[[W/2-118,122],[W/2+4,122]],MODE_H=20;
 const cheer=[];
 {const idx=run('G');let r=11;const rand=()=>(r=r*16807%2147483647)/2147483647; // 毎回同じ並びになる乱数
  for(let n=3;n<idx.length-3;n+=4)for(const sd of[-1,1]){if(rand()<.15)continue;
-  const m=1+(rand()*3|0);for(let j=0;j<m;j++){const i=idx[Math.min(idx.length-1,n+(rand()*3|0))],q=side(i,sd*(wid[i]+EDGE*K+4+j*9+rand()*4));
+  const m=1+(rand()*3|0);for(let j=0;j<m;j++){const i=idx[Math.min(idx.length-1,n+(rand()*3|0))],q=side(i,sd*(wid[i]+EDGE*K+1+j*4+rand()*2));
    if(edgeDist(q.x,q.y)<EDGE*K)continue; // 曲がり角などでコースに入る位置には立たせない
    cheer.push({x:q.x,y:q.y,shirt:['#e0262e','#2356c0','#f4f4f0','#ffd83a','#1f8a5a','#e8569a','#7a2ca8','#f08a10'][rand()*8|0],
     pants:['#222a55','#222222','#8a8f98','#6b4a2e'][rand()*4|0],hair:['#2a1a14','#222222','#6b3f1f'][rand()*3|0],
@@ -551,7 +835,7 @@ let karts,me,state,time,count,msg,msgT;
 function dirAt(i){const a=path[(i+N)%N],b=path[(i+3)%N];return Math.atan2(b.y-a.y,b.x-a.x);}
 function reset(){for(const q of tataki)q.off=0;skidMap.fill(0);skidAll=true;skidDirty=null;
  state='title';paused=false;time=0;count=0;msgT=0;karts=[];
- for(let i=0;i<8;i++){const idx=N-3-i*3,p=path[idx],a=dirAt(idx),sd=(i%2?1:-1)*24;
+ for(let i=0;i<8;i++){const idx=N-3-i*3,p=path[idx],a=dirAt(idx),sd=(i%2?1:-1)*9;
   karts.push({x:p.x-Math.sin(a)*sd,y:p.y+Math.cos(a)*sd,a,v:0,idx,total:idx-N,col:COL[i===7?0:i+1],player:i===7,skill:202-i*5,lane:(i%2?1:-1)*(6+i),boost:0,tataki:0,items:3,drift:0,charge:0,steer:0,fin:0,vx:0,vy:0,hop:0,dist:0});}
  me=karts[7];}
 document.getElementById('snd').onclick=e=>{audio();mute=!mute;e.currentTarget.blur();};
@@ -602,7 +886,7 @@ function tyre(k,dt,acc,brake,steer,off){
 }
 function update(k,dt){
  let acc,brake,steer;const auto=!k.player||k.fin;
- if(auto){const t=(k.idx+9)%N,p=path[t],d=dirAt(t),off2=(path[t].t=='G'||path[(t+10)%N].t=='G')?Math.sign(k.lane)*(36+Math.abs(k.lane)):k.lane*.6,tx=p.x-Math.sin(d)*off2,ty=p.y+Math.cos(d)*off2;
+ if(auto){const t=(k.idx+9)%N,p=path[t],d=dirAt(t),off2=(path[t].t=='G'||path[(t+10)%N].t=='G')?Math.sign(k.lane)*(12+Math.abs(k.lane)):k.lane*.6,tx=p.x-Math.sin(d)*off2,ty=p.y+Math.cos(d)*off2;
   const diff=angd(Math.atan2(ty-k.y,tx-k.x)-k.a);steer=Math.max(-1,Math.min(1,diff*4));acc=1;brake=0;}
  else{acc=key.A;brake=key.B;steer=(key.R?1:0)-(key.L?1:0);
   if(PHONE){if(!steer)steer=tiltSteer();
@@ -630,12 +914,12 @@ function update(k,dt){
  if(auto){ // ライバル、またはゴール後の自動走行
   k.slip=(k.slip||0)*(1-Math.min(1,3*dt));k.drift=k.kick=0;
   k.a+=k.wheel*3.2*Math.min(1,Math.abs(k.v)/60)*dt*(k.v<0?-1:1);}
- const go=k.a-(k.slip||0);k.x+=(Math.cos(go)*k.v+k.vx)*dt;k.y+=(Math.sin(go)*k.v+k.vy)*dt;k.vx*=1-4*dt;k.vy*=1-4*dt;k.hop=Math.max(0,k.hop-dt);
+ const go=k.a-(k.slip||0);k.x+=(Math.cos(go)*k.v+k.vx)*SPD*dt;k.y+=(Math.sin(go)*k.v+k.vy)*SPD*dt;k.vx*=1-4*dt;k.vy*=1-4*dt;k.hop=Math.max(0,k.hop-dt);
  progress(k);
  if(!auto)takeTataki(k);
- for(const q of palms){const dx=k.x-q.x,dy=k.y-q.y,d=Math.hypot(dx,dy);if(d<10){const ux=dx/(d||1),uy=dy/(d||1);k.x=q.x+ux*10;k.y=q.y+uy*10;k.vx=ux*40;k.vy=uy*40;if(k.player&&k.v>60)beep(110,.1);k.v*=.6;}}
+ for(const q of palms){const dx=k.x-q.x,dy=k.y-q.y,d=Math.hypot(dx,dy);if(d<3.5){const ux=dx/(d||1),uy=dy/(d||1);k.x=q.x+ux*3.5;k.y=q.y+uy*3.5;k.vx=ux*40;k.vy=uy*40;if(k.player&&k.v>60)beep(110,.1);k.v*=.6;}}
  // ガードレール
- const lim=wid[k.idx]+EDGE*K-5;
+ const lim=wid[k.idx]+EDGE*K-2.5;
  if(k.dist>lim){const p=path[k.idx],ux=(k.x-p.x)/k.dist,uy=(k.y-p.y)/k.dist;k.x=p.x+ux*lim;k.y=p.y+uy*lim;k.vx=-ux*40;k.vy=-uy*40;if(k.player&&k.v>60)beep(110,.1);k.v*=1-2.5*dt;
   const d=dirAt(k.idx),df=angd(d-k.a);if(Math.abs(df)<1.9)k.a+=df*3*dt;k.dist=lim;}
 }
@@ -650,7 +934,7 @@ function step(dt){
   k.rollV=(k.rollV||0)+((lift-(k.roll||0))*40-(k.rollV||0)*10)*dt;k.roll=(k.roll||0)+k.rollV*dt;
   k.swayV=(k.swayV||0)+((target-(k.sway||0))*70-(k.swayV||0)*7)*dt;k.sway=(k.sway||0)+k.swayV*dt;}
  for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const a=karts[i],b=karts[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
-  const gap=12;
+  const gap=6;
   if(d<gap&&d>0&&!a.win&&!b.win&&!absent(a)&&!absent(b)){const p=(gap-d)/2,ux=dx/d,uy=dy/d;a.x-=ux*p;a.y-=uy*p;b.x+=ux*p;b.y+=uy*p;a.vx-=ux*18;a.vy-=uy*18;b.vx+=ux*18;b.vy+=uy*18;}}
 }
 const CSET=[0,1,2,3,4,0,1];
@@ -741,14 +1025,14 @@ function dancerArt(x,y,s,T){
 }
 // 優勝を祝う踊り子たち: トラックの後ろに4列で並んで踊る
 // [トラックからの後ろ方向の距離, 左右の位置]  列(縦の並び)は4本、各列3人
-const FANS=[];for(const back of[18,31,44])for(const r of[-27,-9,9,27])FANS.push([back,r]);
+const FANS=[];for(const back of[7,12,17])for(const r of[-11,-4,4,11])FANS.push([back,r]);
 function celebrate(camD,fx,fy){
  const t=time-me.fin,beat=Math.floor(t*2.5);
  // トラックより手前にいるので、車を描いた後に奥から順に描く
  FANS.forEach(([back,r],i)=>{
   const come=Math.max(0,Math.min(1,(t-1-(i%4)*.1-(i>>2)*.25)/2.5));if(!come)return;
-  const e=1-(1-come)**2,rr=r+(r<0?-1:1)*(1-e)*120,z=camD-back;if(z<20)return;
-  const sx=W/2+rr*F/z,sy=HOR+CH*F/z,s=F/z*.36,moving=come<1,row=i>>2;
+  const e=1-(1-come)**2,rr=r+(r<0?-1:1)*(1-e)*48,z=camD-back;if(z<8)return;
+  const sx=W/2+rr*F/z,sy=HOR+CH*F/z,s=F/z*.36*.4,moving=come<1,row=i>>2;
   const pose=moving?0:[2,0,3,1][(beat)%4],hop=Math.abs(Math.sin(t*Math.PI*2.5))*2*s,sway=moving?0:Math.sin(t*Math.PI*1.25)*2*s;
   g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(sx,sy,7*s,1.6*s,0,0,7);g.fill();
   const x=sx+sway,y=sy-hop,step=Math.sin(t*10+row)*s;
@@ -809,15 +1093,38 @@ function drawTruck(x,y,s,turn,T,sway,roll=0,part){
  R(T.frame,-17,-43.5,34,2);R('#d9a866',-17,-47,34,1);for(let i=0;i<=6;i++)R('#d9a866',-17+i*5.55,-47,.8,4);}
  g.restore();
 }
+// ---- 高知城(コース2で追手筋の先に見える。実際より大きく描く) ----
+const CASTLE=W3(-45,478);
+function drawCastle(x,y,k){
+ const P=(c,a)=>{g.fillStyle=c;g.beginPath();for(let i=0;i<a.length;i+=2)i?g.lineTo(x+a[i]*k,y+a[i+1]*k):g.moveTo(x+a[i]*k,y+a[i+1]*k);g.fill();},
+  R=(c,a,b,w,h)=>rect(c,x+a*k,y+b*k,w*k,h*k),
+  roof=(yy,w,h)=>{P('#4a5262',[-w-4,yy-2,-w+1,yy-2,-w*.7,yy-h,w*.7,yy-h,w-1,yy-2,w+4,yy-2,w,yy+1,-w,yy+1]);R('#e8e8e4',-w+2,yy+1,w*2-4,1.5);};
+ // 城山の森
+ P('#2f6b38',[-66,2,-58,-16,-44,-24,-34,-38,-18,-44,18,-44,32,-36,46,-30,56,-14,66,2]);
+ for(const[a,b,r,c]of[[-48,-14,11,'#3f8240'],[-30,-26,12,'#2a5c32'],[34,-24,12,'#3f8240'],[48,-10,10,'#b08a34'],[-14,-34,9,'#5a9444'],[18,-32,10,'#2a5c32'],[-56,-5,8,'#2a5c32']]){g.fillStyle=c;g.beginPath();g.arc(x+a*k,y+b*k,r*k,0,7);g.fill();}
+ // 天守: 石垣と4段の屋根
+ P('#a8a294',[-27,-40,-23,-48,23,-48,27,-40]);
+ R('#f4f4ee',-21,-58,42,11);for(const a of[-14,-5,4,11])R('#333844',a,-54,3.5,4);roof(-58,22,6);
+ R('#f4f4ee',-15,-71,30,8);roof(-71,17,5);
+ P('#4a5262',[-15,-59,0,-74,15,-59]);P('#f4f4ee',[-10,-60,0,-70,10,-60]);R('#333844',-4,-64,3,3);R('#333844',1,-64,3,3);
+ R('#f4f4ee',-10,-86,20,11);R('#23262e',-8,-84,16,6);R('#23262e',-13,-78,26,1.5);for(let a=-13;a<=12;a+=5)R('#23262e',a,-81,1,4);
+ roof(-86,14,7);R('#4a5262',-7,-95,14,2);P('#d8b848',[-9,-93,-8,-99,-5,-95]);P('#d8b848',[9,-93,8,-99,5,-95]);
+ // 追手門: 石垣・黒い板壁・白壁・瓦屋根
+ for(const s of[-1,1]){P('#c8b088',[s*9,2,s*11,-11,s*35,-11,s*39,2]);for(const[a,b]of[[14,-8],[24,-3],[29,-9],[18,-2]])R('#8f877a',s>0?a:-a-6,b,6,3);}
+ R('#1d1b1c',-33,-19,66,8);R('#3a2a20',-8,-11,16,13);R('#f4f4ee',-33,-23,66,4);for(let a=-27;a<28;a+=11)R('#1d1b1c',a,-18,6,5);
+ roof(-24,35,7);R('#c9ccd2',-24,-31,48,1.5);P('#d8b848',[-27,-30,-25,-35,-22,-31]);P('#d8b848',[27,-30,25,-35,22,-31]);
+}
 function render(){
  g.setTransform(XS,0,0,1,0,0);g.clearRect(0,0,W,H);g.imageSmoothingEnabled=false;
  const ca=me.a-(me.slip||0)*.75,fx=Math.cos(ca),fy=Math.sin(ca),
   // 優勝後はカメラが少し置いていかれ、トラックが画面の中ほどまで先へ進む
-  ease=me.win?(u=>u*u*(3-2*u))(Math.min(1,(time-me.fin)/3.5)):0,camD=CB+45*ease,cx=me.x-fx*camD,cy=me.y-fy*camD;
+  ease=me.win?(u=>u*u*(3-2*u))(Math.min(1,(time-me.fin)/3.5)):0,camD=CB+18*ease,cx=me.x-fx*camD,cy=me.y-fy*camD;
  ['#3a7bd5','#4a8cdc','#5a9ce0','#6baae6','#7bbdee','#8cc5f0','#a5d6f7','#bde6ff'].forEach((c,i)=>rect(c,0,i*HOR/8,W,HOR/8+1));
  for(const[amp,col,sp,ph]of[[22,'#6c8fb0',140,0],[12,'#2f7d4a',230,2]]){g.fillStyle=col;g.beginPath();g.moveTo(0,HOR);for(let x=0;x<=W;x+=4){const a=ca+(x-W/2)/F,u=a*sp/40;g.lineTo(x,HOR-amp*(.55+.3*Math.sin(Math.round(u/6.283*17)*0+a*5+ph)+.15*Math.sin(a*13+ph)));}g.lineTo(W,HOR);g.fill();}
+ if(course==2){const dx=CASTLE.x-cx,dy=CASTLE.y-cy,z=dx*fx+dy*fy,lx=-dx*fy+dy*fx;
+  if(z>60&&Math.abs(lx)*F/z<W/2+70)drawCastle(W/2+lx*F/z,HOR+Math.min(8,CH*F/z),Math.max(.68,Math.min((HOR+Math.min(8,CH*F/z))/101,F/z*6)));}
  const list=[];
- const add=(o,fn)=>{const dx=o.x-cx,dy=o.y-cy,z=dx*fx+dy*fy,lx=-dx*fy+dy*fx;if(z>14&&z<650)list.push({z,sx:W/2+lx*F/z,sy:HOR+CH*F/z,s:F/z,fn});};
+ const add=(o,fn)=>{const dx=o.x-cx,dy=o.y-cy,z=dx*fx+dy*fy,lx=-dx*fy+dy*fx;if(z>5&&z<650)list.push({z,sx:W/2+lx*F/z,sy:HOR+CH*F/z,s:F/z,fn});};
  signs.forEach(q=>add(q,o=>{const fs=Math.min(14,Math.round(11*o.s));if(fs<5)return;g.font=`bold ${fs}px sans-serif`;g.textAlign='center';const w=g.measureText(q.t).width+4,y=o.sy-24*o.s;rect('#555',o.sx-1,y,2,24*o.s);rect('#175c9e',o.sx-w/2,y-fs-2,w,fs+4);g.fillStyle='#fff';g.fillText(q.t,o.sx,y-1);}));
  // 建物は箱として立体的に描く
  const pr=(x,y,h)=>{const dx=x-cx,dy=y-cy,z=dx*fx+dy*fy;return[W/2+(-dx*fy+dy*fx)*F/z,HOR+(CH-h)*F/z,z];};
@@ -829,7 +1136,7 @@ function render(){
     for(let f=.3;f<.95;f+=.28){const a=[0,1].map(n=>lo[i][n]+(hi[i][n]-lo[i][n])*f),d=[0,1].map(n=>lo[j][n]+(hi[j][n]-lo[j][n])*f);g.strokeStyle='rgba(40,60,90,.55)';g.lineWidth=Math.max(1,F/z);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(d[0],d[1]);g.stroke();}}
    if(b.h<CH)face(hi,b.c);}});});
  karts.forEach((k,n)=>{if(k!==me&&!absent(k)&&!me.win&&(k.x-cx)*fx+(k.y-cy)*fy>=CB-2){ // 自機より手前(大きく見える距離)の車は表示しない
-  const tn=()=>Math.max(-3,Math.min(3,angd(k.a-ca)*4));add(k,o=>drawTruck(o.sx,o.sy,o.s*.45,tn(),LOOKS[n],k.sway,k.roll));}});
+  const tn=()=>Math.max(-3,Math.min(3,angd(k.a-ca)*4));add(k,o=>drawTruck(o.sx,o.sy,o.s*.45*CAR,tn(),LOOKS[n],k.sway,k.roll));}});
  const depth=(x,y)=>(x-cx)*fx+(y-cy)*fy,seen=(x,y,far)=>{const z=depth(x,y);return z>20&&z<far&&Math.abs(-(x-cx)*fy+(y-cy)*fx)<z*(W/2/F+.35)+120;};
  shops.forEach(q=>{const x=(q.a.x+q.d.x)/2,y=(q.a.y+q.d.y)/2;if(!seen(x,y,800))return;list.push({z:depth(x,y),fn:()=>{
   const a=pr(q.a.x,q.a.y,22),b=pr(q.b.x,q.b.y,22),c=pr(q.c.x,q.c.y,30),d=pr(q.d.x,q.d.y,30),a0=pr(q.a.x,q.a.y,0),c0=pr(q.c.x,q.c.y,0),d0=pr(q.d.x,q.d.y,0),a1=pr(q.a.x,q.a.y,17),b1=pr(q.b.x,q.b.y,17);
@@ -874,7 +1181,7 @@ function render(){
    for(const v of q.gate){const a=pr(v.x,v.y,0),b=pr(v.x,v.y,48);if(ok([a,b]))rect('#eee',a[0]-F/a[2]*2,b[1],Math.max(1,F/a[2]*4),a[1]-b[1]);}
    if(ok(t)){face(t,'#b8262a');const span=Math.hypot(r.x-l.x,r.y-l.y);signText('帯屋町',l,r,35,47,'#fff',Math.max(.04,.5-17/span));}}
  }});});
- crowd.forEach(q=>add(q,o=>drawDancer(o.sx,o.sy,o.s*.9,q.team,q.ph)));
+ crowd.forEach(q=>add(q,o=>drawDancer(o.sx,o.sy,o.s*.27,q.team,q.ph)));
  
  palms.forEach(q=>add(q,o=>palmArt(o.sx,o.sy,o.s)));
  arches.forEach(q=>{if(!seen(q.x,q.y,750))return;list.push({z:depth(q.x,q.y),fn:()=>{const l=pr(q.l.x,q.l.y,0),r=pr(q.r.x,q.r.y,0),lt=pr(q.l.x,q.l.y,44),rt=pr(q.r.x,q.r.y,44),lb=pr(q.l.x,q.l.y,33),rb=pr(q.r.x,q.r.y,33);if(l[2]<12||r[2]<12)return;
@@ -895,7 +1202,7 @@ function render(){
   for(let i=0;i<12;i++){const a=i/12,b=(i+1)/12;quad(a,b,k(0),k(28),i%2?'#5d7686':'#6b8494');quad(a,b,k(28),k(34),'#cfd2d4');quad(a,b,k(34),arch,'#2b2f35');quad(a+.008,b-.008,k(36),k(47),'#d9dde2');quad(a,b,k(40),k(42),'#d4382c');quad(a,a+.012,k(34),arch,'#c9c4b0');quad(a,b,arch,t=>arch(t)+7,'#aab2ba');}
   const p=at(.35,31),q=at(.65,31);if(p[2]>14&&q[2]>14)label('高知駅 KOCHI STATION',(p[0]+q[0])/2,(p[1]+q[1])/2,Math.abs(q[0]-p[0])/12,'#123c7a',18);}});}
  // 三志士の銅像(南向き)
- statues.forEach((q,n)=>{if(!seen(q.x,q.y,1100))return;add(q,()=>{});list.pop();list.push({z:depth(q.x,q.y),fn:()=>{const w=22,c=[[-w,-w],[w,-w],[w,w],[-w,w]].map(o=>[q.x+o[0],q.y+o[1]]),lo=c.map(p=>pr(p[0],p[1],0)),hi=c.map(p=>pr(p[0],p[1],30));if(lo.some(p=>p[2]<12))return;
+ statues.forEach((q,n)=>{if(!seen(q.x,q.y,1100))return;list.push({z:depth(q.x,q.y),fn:()=>{const w=22,c=[[-w,-w],[w,-w],[w,w],[-w,w]].map(o=>[q.x+o[0],q.y+o[1]]),lo=c.map(p=>pr(p[0],p[1],0)),hi=c.map(p=>pr(p[0],p[1],30));if(lo.some(p=>p[2]<12))return;
    const vis=[cy<q.y-w,cx>q.x+w,cy>q.y+w,cx<q.x-w];
    for(let i=0;i<4;i++)if(vis[i]){const j=(i+1)%4;face([lo[i],lo[j],hi[j],hi[i]],'#d99a58',i%2?.18:0);g.strokeStyle='#a66d36';g.lineWidth=1;for(let f=.15;f<1;f+=.17){g.beginPath();g.moveTo(lo[i][0],lo[i][1]+(hi[i][1]-lo[i][1])*f);g.lineTo(lo[j][0],lo[j][1]+(hi[j][1]-lo[j][1])*f);g.stroke();}}
    const o=pr(q.x,q.y,30),u=F/o[2],front=cy>q.y;
@@ -917,14 +1224,14 @@ function render(){
   r('#c8352a',-18,52,36,10);r('#1f5a46',-36,36,72,18);label('ひろめ市場',o[0],o[1]-45*u,13*u,'#ffd9a0',24);
   r('#c89a50',22,0,18,4);r('#fff',25,4,12,12);r('#fff',24,15,14,11);r('#fff',24,26,3,4);r('#fff',35,26,3,4);r('#fff',20,14,4,12);r('#d33',25,14,12,2);r('#222',28,21,2,2);r('#222',33,21,2,2);}});
   const gh=ghostAt(time);
- if(gh&&!me.win&&(gh.x-cx)*fx+(gh.y-cy)*fy>=CB-2)add(gh,o=>drawGhost(o.sx,o.sy,o.s*.45,Math.max(-3,Math.min(3,angd(gh.a-ca)*4))));
- cheer.forEach(q=>add(q,o=>drawCheer(o.sx,o.sy,o.s*.9,q)));
- tataki.forEach(q=>{if(q.off<=0)add(q,o=>drawTataki(o.sx,o.sy,o.s*.6,performance.now()/1000));});
+ if(gh&&!me.win&&(gh.x-cx)*fx+(gh.y-cy)*fy>=CB-2)add(gh,o=>drawGhost(o.sx,o.sy,o.s*.45*CAR,Math.max(-3,Math.min(3,angd(gh.a-ca)*4))));
+ cheer.forEach(q=>add(q,o=>drawCheer(o.sx,o.sy,o.s*.27,q)));
+ tataki.forEach(q=>{if(q.off<=0)add(q,o=>drawTataki(o.sx,o.sy,o.s*.3,performance.now()/1000));});
  const vis=list.sort((a,b)=>b.z-a.z).filter(o=>o.z>=CB-8);
  vis.forEach(o=>o.fn(o));
  const my=HOR+CH*F/camD,hop=Math.sin(me.hop/.2*Math.PI)*7,shake=state=='race'&&me.v>30&&me.dist>wid[me.idx]?Math.random()*3:0,ms=F/camD*.5;
  if(me.boost>0||me.tataki>0)for(const d of[-5.4,5.4])rect(Math.random()<.5?'#fa0':'#ff6',W/2+d*ms-3,my-8-hop,6,8+Math.random()*6);
- drawSmoke(my);drawTruck(W/2-(me.slip||0)*50,my-hop-shake,ms*.9,me.drift?me.drift*3:me.steer*2,THEMES[7],me.sway,me.roll);
+ drawSmoke(my);drawTruck(W/2-(me.slip||0)*50,my-hop-shake,ms*.9*CAR,me.drift?me.drift*3:me.steer*2,THEMES[7],me.sway,me.roll);
  if(me.drift)for(let i=0;i<10;i++)rect(me.charge>1?'#4df':'#fd6',W/2+(i%2?1:-1)*(30+Math.random()*10),my-Math.random()*8,2,2);
  if(me.win)celebrate(camD,fx,fy);
  hud();present(cx,cy,fx,fy);}
@@ -971,6 +1278,7 @@ function loop(t){requestAnimationFrame(loop);
 // 右上の小地図
 const miniCv=document.createElement('canvas');miniCv.width=170;miniCv.height=Math.round(170*TH/TW);
 miniCv.getContext('2d').drawImage(mapCv,0,0,miniCv.width,miniCv.height);
+{const c=miniCv.getContext('2d'),f=miniCv.width/TW;c.strokeStyle='#f4f4f0';c.lineWidth=2;c.beginPath();PATH1.forEach((p,i)=>i?c.lineTo(p.x*f,p.y*f):c.moveTo(p.x*f,p.y*f));c.closePath();c.stroke();}
 // ---- GPU: 地面を描き、その上の絵と重ねて、256色に置き換える ----
 const COLORS='2c3a9e f6c9d2 e8b860 b9ad7a c0281e 2356c0 e0a010 8a8f98 e06a10 8a2a9a d8508a 163a30 1c1a26 1e70c0 1e90b0 1f6b42 1f8a5a 222222 222a55 23406e 2a2a2e 2a5ab0 2c62c0 2cb0a0 2cb8c8 2cc8c8 3a50b0 3a8ad0 4a3a10 5a1a5a 6b3f1f 6e3a10 7a2ca8 7a5a30 7ac040 8a2a1e 8ab0f0 a0e0c0 a8262a bfe6ff bfeaf0 c0f0f8 c48ae6 c81e28 d0f0a0 d6ecf8 d8342c e0201c e0262e e07020 e0c8f8 e0e0e0 e8339a e8569a e8b400 e8c040 e8eef2 f08a10 f0c020 f0ece2 f2dfa8 f4efe0 f4f4f0 f6a0a0 f6b8d0 ffb050 ffc0e0 ffd0a0 ffd0e0 ffd83a fff0f0 ffffff 1f6b42 7a2ca8 c48ae6 c9c2b0 b8ae96 d9a866 ffd83a 55504a f4f4f0 2a3a8a 6e6a60 f0ece2 a8262a f2dfa8 8a6a30 a8844a 3a50b0 e8eef2 fff3b0 ffd65a ffaa1e 2c3a9e f6c9d2 6fd0e0 f4c9a0 2a1a14 b9ad7a 8a8058 e8b860 e0262e d0303a 6b3f1f e3d98a e8b400 e0201c b99a55 eee8d0 d9c58e e8339a 1c1a26 c62018 f08a10 8a5a2e 14141a 3a3a44 3a7bd5 4a8cdc 5a9ce0 6baae6 7bbdee 8cc5f0 a5d6f7 bde6ff 2c2c31 000 111 123c7a 175c9e 1f5a46 222 223630 241d1b 2b2f35 2b2f86 2c423b 2c62a8 2cc 2d2422 2ea8d8 2f7a32 2f7d4a 2f7ea8 2f8f6a 35504a 36e 3a2220 3a2f2a 3a7bd5 3d3a3a 436055 46464d 4a3020 4a3220 4a3a30 4a4440 4bb4e0 4c5560 4c6b5e 4cb86a 4d9a3c 4df 4f6d7a 4f7d3a 555 55555c 587a6b 5a3a34 5d5d62 5d7686 6b4a2e 6b4a3a 6b8494 6c8fb0 6d6a72 6e4423 6f6a66 77746f 77777a 777f86 7a4c26 7e8a92 80736a 888 8a7a60 8a8078 8c5a4a 8d8b86 8f8278 8f8f8c 8fd6f2 9a9a94 9aa3aa 9aa7ad 9b8f80 9c7f70 a4d a66d36 a7a39b a8232a a89f94 a9a49c a9a699 aab2ba b5654a b5ab98 b8262a b8342c b8a07e b9b6ae b9c0c6 bbb bfae95 bfe6ff c4151c c49a6c c4bfb6 c4c0b6 c8321e c8352a c89a50 c9a893 c9c4b0 c9c6bd c9ced2 c9d6da cfcac0 cfd2d4 d33 d4382c d4d4d4 d63a24 d6d2ca d8d2c4 d8d4cc d8d6d2 d9774a d99a58 d9d3c6 d9d6cc d9dde2 e0a32e e2dccd e33 e6e1d8 e8578a e8e4da e8e8e8 e9bd80 e9e6df ec2 eee eee6d8 eee9dd f2c230 f3eee0 f55 f6a f80 fa0 fd4 fd6 ff0 ff4 ff6 ffd9a0 fff';
 function buildLut(){ // RGB各5ビット → 256色固定パレット の早見表(画像にしてGPUに渡す)
@@ -1007,7 +1315,7 @@ void main(){
   vec2 w=cam+dir*dist+vec2(-dir.y,dir.x)*side,uv=w/vec2(${TW}.,${TH}.);
   c=texture2D(map,uv).rgb;
   vec2 r=w-start.xy;float su=dot(r,start.zw),sv=dot(r,vec2(-start.w,start.z));
-  if(abs(su)<12.&&abs(sv)<half_)c=vec3(mod(floor((su+12.)/12.)+floor((sv+half_)/(half_/6.)),2.)>.5?.067:1.);
+  if(abs(su)<4.&&abs(sv)<half_)c=vec3(mod(floor((su+4.)/4.)+floor((sv+half_)/(half_/11.)),2.)>.5?.067:1.);
   if(texture2D(skid,uv).r>.5)c=vec3(.09,.09,.10);
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)c=vec3(.553,.545,.525);
  }
